@@ -139,8 +139,8 @@ With the original:
 - With `RECOMPLAUNCHER` set the port does not look for updates, because the launcher brings them. From the launcher's Big Picture mode the game is
   full screen until the player changes that.
 - To try it: put `recomplauncher.json` beside a built app, and in RecompLauncher turn on Settings, Developers, Developer tools and choose "Add a build".
-- It installs from the releases of a public repository. Until there is one, and the game is
-  [submitted](https://recomplauncher.com/submit?platform=pc), players do not find it there.
+- It installs from the releases of this repository. Players find the game on
+  [its page there](https://recomplauncher.com/game/sea-legends), which the README and the web page link to.
 
 ## The web page
 

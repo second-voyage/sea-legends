@@ -2,6 +2,8 @@
 
 <p align="center">The pirate game of 1996, on the computers of today.<br>macOS, Windows and Linux</p>
 
+<p align="center"><a href="https://recomplauncher.com/game/sea-legends"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a></p>
+
 ![A pirate ship burns in the evening, seen from the gun deck](docs/images/battle.jpg)
 
 Sea Legends is a DOS game about a captain in the Caribbean of the 17th century: trade between twenty towns, sword fights, treasure maps, a story, and
@@ -27,6 +29,8 @@ The game folder is enough to play. Speech, cutscenes, German and French are on t
 1. Download the file for your system from the [releases](../../releases) and unpack it. Or [build it yourself](DEVELOPMENT.md).
 2. Start it and choose the folder that holds your copy. It only asks the first time, and it only reads there: saved games go to a folder of their own.
 3. Press Play.
+
+Or install it through [RecompLauncher](https://recomplauncher.com/game/sea-legends), which keeps it up to date.
 
 Windows may say that it does not know the program: choose "More info", then "Run anyway". The Mac app is signed and checked by Apple.
 
