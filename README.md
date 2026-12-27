@@ -19,10 +19,11 @@ its mistakes corrected, and with new graphics for those who want them.
 - Free on [archive.org](https://archive.org/details/msdos_Sea_Legends_1996), with the CD. The
   [manual](https://archive.org/details/sea-legends-pc-manual-1995) is there too
 
-The port was made and tested with the files that archive.org has. The copies of Steam and GOG have not been tried yet. If the start window says "This copy
-cannot be used", please open an issue with what it lists.
+The port was made with the files that archive.org has, and the copy of Steam has been tested too: its game files are the same. The copy of GOG has not been
+tried yet. If the start window says "This copy cannot be used", please open an issue with what it lists.
 
-The game folder is enough to play. Speech, cutscenes, German and French are on the CD, so for these your copy must also have the CD image.
+The game folder is enough to play. The copy of Steam comes without the CD: it is in English, with all speech and cutscenes. German and French are only on the
+CD, so for these your copy must also have the CD image. If yours has one, leave it beside the game folder.
 
 ## Play
 

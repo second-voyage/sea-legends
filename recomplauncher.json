@@ -8,7 +8,7 @@
       "id": "game",
       "role": "game",
       "label": "Your Sea Legends folder (DOS, 1996): the one with SCENE.RES in it",
-      "help": "Leave the CD image (.bin or .iso) in the folder beside it: speech, cutscenes, German and French are on it.",
+      "help": "If your copy has a CD image (.bin or .iso), leave it in the folder beside it: German and French are on it. The copy of Steam has none and works without it, in English.",
       "formats": [{ "type": "folder" }],
       "check": { "file": "SCENE.RES" }
     }
