@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-	The web page of the port, https://petterruud.github.io/sea-legends/. .github/workflows/pages.yml publishes this file, images/ and fonts/ as they are.
+	The web page of the port, https://second-voyage.github.io/sea-legends/. .github/workflows/pages.yml publishes this file, images/ and fonts/ as they are.
 	It loads nothing from others. The script at the end asks GitHub for the latest release and puts in its version and files, so a release needs no
 	change here. Until there is one, the page says so.
 -->
@@ -11,13 +11,13 @@
 <title>Sea Legends</title>
 <meta name="description" content="The pirate game of 1996, on the computers of today. For Windows, macOS and Linux, with your own copy of the original.">
 <meta name="theme-color" content="#04101f">
-<link rel="canonical" href="https://petterruud.github.io/sea-legends/">
+<link rel="canonical" href="https://second-voyage.github.io/sea-legends/">
 <link rel="icon" href="images/icon.png" type="image/png">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Sea Legends">
 <meta property="og:description" content="The pirate game of 1996, on the computers of today. For Windows, macOS and Linux, with your own copy of the original.">
-<meta property="og:url" content="https://petterruud.github.io/sea-legends/">
-<meta property="og:image" content="https://petterruud.github.io/sea-legends/images/share.jpg">
+<meta property="og:url" content="https://second-voyage.github.io/sea-legends/">
+<meta property="og:image" content="https://second-voyage.github.io/sea-legends/images/share.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="fonts/josefin_slab.woff2" as="font" type="font/woff2" crossorigin>
 <style>
@@ -120,9 +120,9 @@ footer p { max-width: 44em; margin-inline: auto; text-wrap: balance; }
 		<p class="say">The pirate game of 1996, on the computers of today</p>
 		<nav aria-label="Download">
 			<div class="get">
-				<a id="windows" href="https://github.com/PetterRuud/sea-legends/releases/latest"><span>Windows</span><small>zip</small></a>
-				<a id="mac" href="https://github.com/PetterRuud/sea-legends/releases/latest"><span>macOS</span><small>zip</small></a>
-				<a id="linux" href="https://github.com/PetterRuud/sea-legends/releases/latest"><span>Linux</span><small>tar.gz</small></a>
+				<a id="windows" href="https://github.com/second-voyage/sea-legends/releases/latest"><span>Windows</span><small>zip</small></a>
+				<a id="mac" href="https://github.com/second-voyage/sea-legends/releases/latest"><span>macOS</span><small>zip</small></a>
+				<a id="linux" href="https://github.com/second-voyage/sea-legends/releases/latest"><span>Linux</span><small>tar.gz</small></a>
 				<a href="https://recomplauncher.com/game/sea-legends"><span>RecompLauncher</span><small>installs and updates it</small></a>
 			</div>
 			<p class="version" id="version">Free, for your own copy of the original</p>
@@ -181,19 +181,19 @@ footer p { max-width: 44em; margin-inline: auto; text-wrap: balance; }
 			<div><h3>Linux</h3><p>Start SeaLegends.x86_64.</p></div>
 			<div><h3>Updates</h3><p>The start window says when there is a newer version, and can put it in for you. Or install the port through <a href="https://recomplauncher.com/game/sea-legends">RecompLauncher</a>, which keeps it up to date.</p></div>
 			<div><h3>Your saved games</h3><p>They stay in a folder of their own. The original’s files are only read.</p></div>
-			<div><h3>From source</h3><p>It is made with Godot. <a href="https://github.com/PetterRuud/sea-legends/blob/main/DEVELOPMENT.md">How to build it</a></p></div>
+			<div><h3>From source</h3><p>It is made with Godot. <a href="https://github.com/second-voyage/sea-legends/blob/main/DEVELOPMENT.md">How to build it</a></p></div>
 		</div>
 	</section>
 </main>
 
 <footer class="wrap">
 	<ul>
-		<li><a href="https://github.com/PetterRuud/sea-legends">GitHub</a></li>
-		<li><a href="https://github.com/PetterRuud/sea-legends/releases">All versions</a></li>
-		<li><a href="https://github.com/PetterRuud/sea-legends/issues">Report a mistake</a></li>
-		<li><a href="https://github.com/PetterRuud/sea-legends/blob/main/docs/changes.md">Every change</a></li>
+		<li><a href="https://github.com/second-voyage/sea-legends">GitHub</a></li>
+		<li><a href="https://github.com/second-voyage/sea-legends/releases">All versions</a></li>
+		<li><a href="https://github.com/second-voyage/sea-legends/issues">Report a mistake</a></li>
+		<li><a href="https://github.com/second-voyage/sea-legends/blob/main/docs/changes.md">Every change</a></li>
 	</ul>
-	<p>The port is free software under the <a href="https://github.com/PetterRuud/sea-legends/blob/main/LICENSE">GNU General Public License, version 3</a>. Sea Legends and its files belong to their owners. This port is made by a player and has nothing to do with them.</p>
+	<p>The port is free software under the <a href="https://github.com/second-voyage/sea-legends/blob/main/LICENSE">GNU General Public License, version 3</a>. Sea Legends and its files belong to their owners. This port is made by a player and has nothing to do with them.</p>
 </footer>
 
 <script>
@@ -225,7 +225,7 @@ const mine = /Win/.test(system) ? "windows" : /Mac/.test(system) && !is_tablet ?
 if (mine) document.getElementById(mine).classList.add("mine");
 for (const link of document.querySelectorAll(".get a")) document.fonts.ready.then(() => link.style.setProperty("--word", `${link.firstElementChild.offsetWidth}px`));
 
-fetch("https://api.github.com/repos/PetterRuud/sea-legends/releases/latest")
+fetch("https://api.github.com/repos/second-voyage/sea-legends/releases/latest")
 	.then((answer) => answer.ok ? answer.json().then(show) : answer.status === 404 && show_none())
 	.catch(() => {});  // the links above lead to the latest release too
 </script>

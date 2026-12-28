@@ -2,7 +2,7 @@
   "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
   "format": 1,
   "name": "Sea Legends",
-  "repo": "PetterRuud/sea-legends",
+  "repo": "second-voyage/sea-legends",
   "inputs": [
     {
       "id": "game",

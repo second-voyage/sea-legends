@@ -1,4 +1,4 @@
-# Publishes the web page, https://petterruud.github.io/sea-legends/: docs/index.html with its pictures and font, as they are. DEVELOPMENT.md, "The web page".
+# Publishes the web page, https://second-voyage.github.io/sea-legends/: docs/index.html with its pictures and font, as they are. DEVELOPMENT.md, "The web page".
 name: Web page
 
 on:

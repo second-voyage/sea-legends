@@ -15,7 +15,7 @@ signal progress(share: float, step: String)  # of the download, 0 to 1; then the
 signal failed(why: String)  # nothing has changed
 signal installed  # restart() starts it
 
-const REPO := "PetterRuud/sea-legends"
+const REPO := "second-voyage/sea-legends"
 const LATEST := "https://api.github.com/repos/%s/releases/latest" % REPO
 const PAGE := "https://github.com/%s/releases/latest" % REPO
 const HEADERS: PackedStringArray = ["User-Agent: SeaLegends-updater", "Accept: application/vnd.github+json", "X-GitHub-Api-Version: 2022-11-28"]

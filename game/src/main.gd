@@ -6,7 +6,7 @@ const LICENCE := """This port of Sea Legends is free software: you can pass it o
 
 It comes without any warranty, not even that it is fit for a particular purpose. The licence has the details.
 
-Its source is at https://github.com/PetterRuud/sea-legends.
+Its source is at https://github.com/second-voyage/sea-legends.
 
 Parts by others have their own licences, which follow. The original game belongs to its owners, and none of its files are in the port."""
 
