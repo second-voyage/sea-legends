@@ -144,8 +144,9 @@ With the original:
 
 ## The web page
 
-`docs/index.html` is https://second-voyage.github.io/sea-legends/. `.github/workflows/pages.yml` publishes it with `docs/images/` and `docs/fonts/`, and nothing
+`docs/index.html` is https://2ndvoyage.com/sea-legends/. `.github/workflows/pages.yml` publishes it with `docs/images/` and `docs/fonts/`, and nothing
 else of `docs/`, when one of them changes on `main`. That needs Settings, Pages, Source: GitHub Actions, and a public repository.
+2ndvoyage.com ([second-voyage/website](https://github.com/second-voyage/website)) fetches it from https://second-voyage.github.io/sea-legends/, so a change shows up there within about ten minutes.
 
 - A new version needs no change: the page asks GitHub for the latest release and finds the three files by how their names end. Drafts and pre-releases do not
   count. Before the first release the downloads are not links.
