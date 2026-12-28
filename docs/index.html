@@ -55,7 +55,8 @@ p + p { margin-top: 12px; }
 .get a[href]:is(:hover, :focus-visible, .mine) { color: var(--lit); }
 .get a[href]:is(:hover, :focus-visible)::before, .get a[href]:is(:hover, :focus-visible)::after, .get:not(:has(a:hover, a:focus-visible)) a.mine[href]::before, .get:not(:has(a:hover, a:focus-visible)) a.mine[href]::after { opacity: 1; }
 .get a:not([href]) { color: rgba(255, 213, 140, .6); }
-.version { margin-top: 18px; color: var(--soft); font-size: 18px; }
+.status { margin-top: 18px; color: var(--gold); font-size: 21px; font-weight: 700; }
+.version { margin-top: 2px; color: var(--soft); font-size: 18px; }
 .version a { display: inline-block; margin-left: 16px; }
 
 .intro { padding: 58px 0 54px; text-align: center; font-size: 24px; }
@@ -126,6 +127,7 @@ footer p { max-width: 44em; margin-inline: auto; text-wrap: balance; }
 				<a id="linux" href="https://github.com/second-voyage/sea-legends/releases/latest"><span>Linux</span><small>tar.gz</small></a>
 				<a href="https://recomplauncher.com/game/sea-legends"><span>RecompLauncher</span><small>installs and updates it</small></a>
 			</div>
+			<p class="status">Feature complete</p>
 			<p class="version" id="version">Free, for your own copy of the original</p>
 		</nav>
 	</div>
