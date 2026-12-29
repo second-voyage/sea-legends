@@ -27,7 +27,7 @@ art, also not repainted. That goes for issues and documents too. These folders a
 | `art/` | makes what is in `game/data/` |
 | `tools/` | reads the original's files, and compares the port with it |
 | `symbols/` | names of functions in the original |
-| `docs/` | what is known, and how the port does things; `index.html` is the web page |
+| `docs/` | what is known, and how the port does things |
 
 ## What you need
 
@@ -148,15 +148,15 @@ With the original:
 
 ## The web page
 
-`docs/index.html` is https://2ndvoyage.com/sea-legends/. `.github/workflows/pages.yml` publishes it with `docs/images/` and `docs/fonts/`, and nothing
-else of `docs/`, when one of them changes on `main`. That needs Settings, Pages, Source: GitHub Actions, and a public repository.
-2ndvoyage.com ([second-voyage/website](https://github.com/second-voyage/website)) fetches it from https://second-voyage.github.io/sea-legends/, so a change shows up there within about ten minutes.
+https://2ndvoyage.com/sea-legends/ is `public/sea-legends/` in [second-voyage/website](https://github.com/second-voyage/website), and is changed and published there.
 
 - A new version needs no change: the page asks GitHub for the latest release and finds the three files by how their names end. Drafts and pre-releases do not
   count. Before the first release the downloads are not links.
-- It loads nothing from others. Look at it from a web server (`python3 -m http.server -d docs`); opened as a file, some browsers leave out the font.
-- `share.jpg` is what others show with a link to the page, 1200 x 630. `art/web_painting.py` makes the painting at the top.
-- The icon is that of the app: `art/app_icon.py` makes all of them, `game/data/icon.png` for Windows and Linux, `icon_mac.png` with a Mac's margins.
+- It loads nothing from others. Look at it with `npm run dev` there; opened as a file, some browsers leave out the font.
+- `share.jpg` is what others show with a link to the page, 1200 x 630. `art/web_painting.py` makes the painting at the top,
+  in the folder it is given.
+- The icon is that of the app: `art/app_icon.py` makes all of them, `game/data/icon.png` for Windows and Linux, `icon_mac.png` with a Mac's margins, and the
+  page's when it is given the page's folder of pictures.
 
 ## Art
 
