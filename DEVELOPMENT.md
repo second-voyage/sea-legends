@@ -132,6 +132,10 @@ With the original:
 - The player picks the folder with `SCENE.RES`. The launcher then runs the port without a window, with `-- --prepare --game=<folder>`: every file is compared
   with the known original (`game/src/recomp_launcher.gd`), and a wrong copy is refused with the reason. This takes a second or two and is repeated after each update.
 - Play passes `-- --play --game=<folder>`: the game starts at once, without the start screen. If the copy is not usable any more, the start screen says so.
+  That is what `"opens": "game"` promises.
+- `system` is what the release needs: the newest `GLIBC_` version the program and `sealegends.linux.x86_64.so` ask for (`objdump -T`), and the lowest `minos`
+  of the macOS app (`otool -l`). Look again when Godot or the system the Linux build is made on changes.
+- The owner in `repo` has to be the one in the game's listing on recomplauncher.com, or the store seems to leave the file out.
 - Everything the port writes goes to the folder in `RECOMPLAUNCHER_DATA` (`game/src/home.gd`), `cache` in it for the painted pictures. Only Godot's
   own shader cache stays in the usual place. `-- --data=<folder>` does the same without the launcher.
 - The launcher's page of the game has the settings for picture, sound and language. It writes them to `settings.cfg` before the game starts. When a key, its

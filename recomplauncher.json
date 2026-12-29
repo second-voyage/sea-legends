@@ -15,7 +15,8 @@
   ],
   "start": {
     "program": ["SeaLegends.exe", "Sea Legends.app", "SeaLegends.x86_64"],
-    "args": ["--log-file", "{data}/logs/godot.log", "--", "--play", "--game={input:game}"]
+    "args": ["--log-file", "{data}/logs/godot.log", "--", "--play", "--game={input:game}"],
+    "opens": "game"
   },
   "prepare": {
     "program": ["SeaLegends.exe", "Sea Legends.app", "SeaLegends.x86_64"],
@@ -123,5 +124,6 @@
   ],
   "saves": ["{data}/game", "{data}/*.save", "{data}/settings.cfg"],
   "folders": { "logs": [{ "path": "{data}/logs" }] },
-  "exit_codes": { "0": "ok" }
+  "exit_codes": { "0": "ok" },
+  "system": { "linux": { "glibc": "2.35" }, "macos": { "version": "11" } }
 }
