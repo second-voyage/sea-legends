@@ -1,13 +1,13 @@
 # The pictures at the top of the web page. The square painting of the start window gets as much sky and sea again on its left side, for the name and the downloads.
-#   uv run --with numpy,opencv-python-headless,pillow python art/web_painting.py <painting.png> <other_painting.png>
+#   uv run --with numpy,opencv-python-headless,pillow python art/web_painting.py <painting.png> <other_painting.png> <website>/public/sea-legends/images
 # The clouds and waves come from the free strips beside the ships of both paintings, which were made in Tripo Studio for this port.
-# Writes docs/images/painting.webp, and painting_tall.webp and logo.webp from game/data/ui.
+# Writes painting.webp there, and painting_tall.webp and logo.webp from game/data/ui.
 import os, sys
 import cv2
 import numpy as np
 from PIL import Image
 
-HERE=os.path.dirname(os.path.abspath(__file__)); UI=os.path.join(HERE,'..','game','data','ui'); OUT=os.path.join(HERE,'..','docs','images')
+HERE=os.path.dirname(os.path.abspath(__file__)); UI=os.path.join(HERE,'..','game','data','ui'); OUT=sys.argv[3]
 WIDER=1000
 rng=np.random.default_rng(7)
 blur=lambda a,s: cv2.GaussianBlur(a,(0,0),s)

@@ -1,13 +1,13 @@
 # The icon of the app: the ship of the start window's painting within a raised golden edge.
-#   uv run --with numpy,opencv-python-headless,pillow python art/app_icon.py <painting.png>
+#   uv run --with numpy,opencv-python-headless,pillow python art/app_icon.py <painting.png> [<website>/public/sea-legends/images]
 # The painting was made in Tripo Studio for this port. Writes game/data/icon.png (Windows, Linux), game/data/icon_mac.png (with the margins and the shadow
-# of a Mac's icons) and docs/images/icon.png.
+# of a Mac's icons), and the web page's icon.png when its folder is given.
 import os, sys
 import cv2
 import numpy as np
 from PIL import Image
 
-HERE=os.path.dirname(os.path.abspath(__file__)); DATA=os.path.join(HERE,'..','game','data'); DOCS=os.path.join(HERE,'..','docs','images')
+HERE=os.path.dirname(os.path.abspath(__file__)); DATA=os.path.join(HERE,'..','game','data')
 SHIP=(158,112,936,890)      # the ship in the painting
 BODY,CORNER=824,186         # of 1024, as on a Mac
 EDGE,LINE=27,7              # the gold and the dark line inside it
@@ -39,4 +39,4 @@ if __name__=='__main__':
     rgb,alpha=draw(1024,BODY); s=2; shade=np.roll(blur(alpha,13*s),12*s,0)*.42; whole=alpha+shade*(1-alpha)
     small(rgb*(alpha/np.maximum(whole,1e-6))[...,None],whole,1024).save(os.path.join(DATA,'icon_mac.png'),optimize=True)
     rgb,alpha=draw(512,504,4); full=small(rgb,alpha,512); full.save(os.path.join(DATA,'icon.png'),optimize=True)
-    small(rgb,alpha,128).save(os.path.join(DOCS,'icon.png'),optimize=True)
+    if len(sys.argv)>2: small(rgb,alpha,128).save(os.path.join(sys.argv[2],'icon.png'),optimize=True)
