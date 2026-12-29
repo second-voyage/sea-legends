@@ -11,8 +11,8 @@ public:
 	// wanted: the place the game is in, -1 at sea; its colour numbers are needed. number: the one that is seen, or -1. bright: 256, less while the picture fades.
 	// front: for each of the 640x480 pixels 1 where something is in front of it. coming: the weather of the next place, once it is known.
 	// thing: which of the things that may lie there is seen, or -1; it is not in front. sign: x, y, width and height of the scroll with a name, if there is one, and paper: its colour, 256 by day; it
-	// is not in front either, see papers.h.
-	struct View { int wanted = -1, number = -1, hour = 0, weather = 0, bright = 256, coming = 0, thing = -1, sign[4] = {}, paper[3] = { 256, 256, 256 }; std::vector<u8> front; };
+	// is not in front either, see papers.h. next: the room of this town that the pointer is over the way to, or -1; only for ways with a name, as from a town into its rooms.
+	struct View { int wanted = -1, number = -1, hour = 0, weather = 0, bright = 256, coming = 0, thing = -1, sign[4] = {}, paper[3] = { 256, 256, 256 }, next = -1; std::vector<u8> front; };
 	static constexpr size_t MOST = 12; // places that are kept: those seen last, and more than new_places.gd keeps, as it only adds a place again that it has let go
 
 	bool on = false, changed = false; // changed: since somebody last put this back
@@ -31,6 +31,10 @@ public:
 		const s32 i = get<s32>(m, shift + SHOWN); const u32 list = get<u32>(m, shift + RESOURCES), data = get<u32>(m, list); if (!list || i < 0 || (u32)i >= get<u32>(m, list + 8) || get<u16>(m, list + 12) != 28) return -1;
 		const u64 at = data + 28ull * i; if (at + 12 > m.size()) return -1; std::string s; for (int k = 0; k < 12 && m[at + k]; k++) s += (char)(m[at + k] | 32);
 		return s.size() == 7 && !s.compare(0, 5, "scene") && isdigit(s[5]) && isdigit(s[6]) ? (s[5] - '0') * 10 + s[6] - '0' : -1;
+	}
+	// The ways out are numbered: for each where it leads to (10 and more are not in this town) and whether it is open. The game keeps the one whose name it shows.
+	static int next(const std::vector<u8> &m, u32 shift) {
+		const u32 way = get<u32>(m, shift + POINTED); if (way > 15 || !get<u32>(m, shift + OPEN + 4 * way)) return -1; const u32 to = get<u32>(m, shift + LEADS + 4 * way); return to < 10 ? (int)to : -1;
 	}
 	// px: the picture without the text and the people with new pictures; ink: 1 where text was; stays: 1 for a person who is still there.
 	void look(const std::vector<u8> &px, const std::vector<u8> &ink, const std::vector<u8> &stays, View &v) {
@@ -81,7 +85,7 @@ private:
 	static constexpr int W = 640, H = 480, S = 16, ACROSS = W / S, DOWN = H / S, SKY = 224; // the pictures of skies have the colours from 224
 	static constexpr int LEAST = 20; // squares of 16x16 pixels that have to be seen
 	static constexpr size_t FEW = 48; // pixels
-	static constexpr u32 SHOWN = 0x14ed20, RESOURCES = 0x16f10c, COLOURS = 0x14ee1a, VARIABLES = 0x14e684;
+	static constexpr u32 POINTED = 0xccf28, LEADS = 0x14ed28, OPEN = 0x14ed68, SHOWN = 0x14ed20, RESOURCES = 0x16f10c, COLOURS = 0x14ee1a, VARIABLES = 0x14e684;
 	struct Thing { int x, y, w, h; std::vector<u8> px; template <class F> void each(F f) const { for (int i = 0; i < w * h; i++) if (px[i]) f((y + i / w) * W + x + i % w, px[i]); } };
 	struct Place { int number; std::vector<u8> px; std::vector<char> tells; std::vector<Thing> things; }; // tells: the squares with enough in them to know it by
 	std::deque<Place> kept_; u32 hour_at_ = 0, weather_at_ = 0; int hour_ = 12, weather_ = 0;

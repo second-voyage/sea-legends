@@ -14,7 +14,7 @@ const SIZE := Vector2i(640, 480)
 static var FOLDER := Home.painted("places")
 static var FOLDER_OF_THINGS := Home.painted("things")
 const VERSION := 1
-const PAINTED := 3  # kept in memory, 26 MB each
+const PAINTED := 4  # kept in memory, 26 MB each: the town, two of its rooms, and the one the pointer is over the way to
 const KEEP := 8  # places known
 const REST := 6.0  # seconds at sea until the paintings go
 const BLEND := 0.4  # seconds
@@ -23,6 +23,7 @@ const PRIORITY := -100  # after the people, who take the painter much less time
 const SEEN := 1  # everybody waits for this one
 const FIRST := 0  # where a new game begins
 const SCROLLS := "res://data/papers/marks.webp"
+const HEAD := 38  # bytes of picture_place() before its pixels
 const PAD := 8  # pixels of the place that are painted around a thing
 
 ## How dark a closed room is by night: with candles, and without.
@@ -78,6 +79,7 @@ var _places := {}  # number: Place
 var _now: Place  # that is seen
 var _thing: Thing  # that lies there
 var _wanted := -1
+var _next := -1  # the place that the pointer is over the way to
 var _clock := 0
 var _task := -1  # another thread reads
 var _reading: Place
@@ -116,6 +118,7 @@ func _init(game: Object, painter: Painter) -> void:
 	var things := GameData.archive(THINGS)
 	if things:
 		_things = ResArchive.open(things.path)
+	Rooms.prepare(GameData.archive(Rooms.ARCHIVE))
 	var there := Kept.all(FOLDER, VERSION)
 	for number: String in _table:
 		if painter and not there.has("%02d" % number.to_int()):
@@ -170,11 +173,14 @@ func show_place(data: PackedByteArray, picture: Texture2D) -> void:
 	if data == _last:
 		return
 	_last = data
-	var n: Array[int] = [-1, -1, _true_hour, _weather, 256, _weather, -1, 0, 0, 0, 0, 0, 0, 0, 0, 256, 256, 256]
-	if data.size() >= 36:
-		for i in 18:
+	var n: Array[int] = [-1, -1, _true_hour, _weather, 256, _weather, -1, 0, 0, 0, 0, 0, 0, 0, 0, 256, 256, 256, -1]
+	if data.size() >= HEAD:
+		for i in n.size():
 			n[i] = data.decode_s16(2 * i)
 	_wanted = n[0]
+	if _wanted >= 0:
+		Rooms.enter(_wanted)
+	_next = Rooms.place_of(n[18])
 	_take_clouds(NewSky.WEATHERS[n[5]])
 	var place: Place = _places.get(n[1])
 	if place != _now:
@@ -189,7 +195,7 @@ func show_place(data: PackedByteArray, picture: Texture2D) -> void:
 	if thing != _thing:
 		_thing = thing
 		_show_thing()
-	_cover(Rect2i(n[7], n[8], n[9], n[10]), data.slice(36))
+	_cover(Rect2i(n[7], n[8], n[9], n[10]), data.slice(HEAD))
 	scroll = Rect2(n[11], n[12], n[13], n[14])
 	scroll_light = Color(n[15] / 256.0, n[16] / 256.0, n[17] / 256.0)
 	_scroll.self_modulate = scroll_light
@@ -200,6 +206,11 @@ func show_place(data: PackedByteArray, picture: Texture2D) -> void:
 ## In which the game is.
 func weather() -> String:
 	return NewSky.WEATHERS[_weather]
+
+
+## Where the player may be next: what the pointer is over the way to, or -1.
+func next() -> int:
+	return _next if _next != _wanted else -1
 
 
 ## Whether nothing can be seen of the picture itself.
@@ -272,6 +283,9 @@ static func is_room(about: Dictionary) -> bool:
 
 ## The oldest ones go.
 func _forget_some() -> void:
+	if _now:
+		_clock += 1
+		_now.used = _clock
 	var all := _places.values()
 	all.sort_custom(func(a: Place, b: Place) -> bool: return a.used > b.used)
 	var painted := 0
@@ -387,14 +401,31 @@ func _read_next() -> void:
 	if next == null or (next.painted == null and next.job == null):
 		for other: Place in _places.values():
 			_stop(other)
+	var priority := PRIORITY
 	if next == null or next.painted or next.job:
-		_paint_ahead()
-		return
-	if not next.looked:
+		next = _behind()
+		priority -= 1
+	if next == null:
+		if _task == -1:
+			_paint_ahead()
+	elif not next.looked:
 		_reading = next
 		_task = WorkerThreadPool.add_task(_look.bind(next))
 	elif _painter:
-		_paint(next)
+		_paint(next, priority)
+
+
+## Most of the time the pointer is over the way out for a moment before the player clicks: then what is behind it is made ready. Null if there is nothing to do, or it is still to be read.
+func _behind() -> Place:
+	if resting or _next < 0 or _next == _wanted or not _table.has(str(_next)):
+		return null
+	var place: Place = _places.get(_next)
+	if place == null and _ahead and _ahead.number == _next:
+		_add(_ahead)
+		_ahead = null
+	elif place == null:
+		_read(_next)
+	return null if place == null or place.painted or place.job else place
 
 
 func _read(number: int) -> Place:
@@ -417,7 +448,7 @@ func _paint_ahead() -> void:
 
 
 func _near() -> int:
-	return _wanted if _wanted >= 0 else FIRST
+	return Rooms.now if Rooms.now >= 0 else FIRST
 
 
 ## Whether a place that is near has no painting yet.
@@ -437,6 +468,8 @@ func _was_read(place: Place) -> void:
 	elif place == _now:
 		_give(_painting, "painted", place.painted)
 		_show_thing()
+	else:
+		_forget_some()
 
 
 func _add(place: Place) -> void:
@@ -463,7 +496,9 @@ func _paint(place: Place, priority := PRIORITY) -> void:
 			return
 		place.painted = job.texture
 		if place == _now:
-			_give(_painting, "painted", place.painted))
+			_give(_painting, "painted", place.painted)
+		else:
+			_forget_some())
 
 
 func _paint_thing(thing: Thing) -> void:

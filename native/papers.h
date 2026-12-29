@@ -163,6 +163,8 @@ public:
 		if (back != S + SHOWN) { sails_ = false; since_ = -1e9; return nullptr; } if (!hooked_) return nullptr; if (world_.size() != 64000) { since_ = m.ms(); return nullptr; } // it was drawn before we were there
 		whole_.assign(surface(), surface() + 64000); shown_ = now_; sails_ = copying_ = true; return world_.data();
 	}
+	// Where the player's ship is on the map of the sea, also in a town: the number of the pixel in its 320x200, or -1. The picture 2 of CARIBMAP.RES has the land of a battle there, see 0x4ea70.
+	int here() const { const int x = variable("mapx"), y = variable("mapy"); return x > 0 && x < 320 && y > 0 && y < 200 ? 320 * y + x : -1; }
 	// Whether the original's chart may still be on the screen, after a snapshot was loaded at sea or when ours has just come. The game draws the next picture soon, of the voyage or of a battle.
 	bool waits() const { return hooked_ && !sails_ && m.ms() - since_ < 600 && variable("town") == -1; }
 	// The 320x200 pixels of the screen without the chart of a voyage.

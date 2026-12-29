@@ -120,6 +120,10 @@ var _people: ResArchive  # its own, as a file cannot be used from two threads
 var _scenes: ResArchive
 var _bright: Array[Color] = []  # the colours of the hero's scene
 var _light := {}  # of the place they are in, see new_places.gd
+var soon := -1  ## the place where the player may be next: who can be there is read already
+var _soon := -1  # for which that was done
+var _early: Dictionary[String, Picture] = {}  # and they are here until the library tells of them
+var _reads_early := false
 var resting := false  ## no time to paint ahead
 var only_near := false  ## or only those who live here
 var _left := Kept.Left.new()  # names of those that were not painted yet
@@ -279,13 +283,18 @@ func _process(delta: float) -> void:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
 		for name_ in _reading:
-			_start(name_, _reading[name_])
+			if _reads_early and not name_ in _cast:
+				_early[name_] = _reading[name_]
+			else:
+				_start(name_, _reading[name_])
 	for task: int in _saving.duplicate():
 		if WorkerThreadPool.is_task_completed(task):
 			WorkerThreadPool.wait_for_task_completion(task)
 			_saving.erase(task)
 	if _task == -1:
 		_fetch()
+	if _task == -1:
+		_read_early()
 	if _task == -1:
 		_paint_ahead()
 	for name_: String in _pictures:
@@ -307,16 +316,42 @@ func _process(delta: float) -> void:
 func _fetch() -> void:
 	if _people == null or _scenes == null:
 		return
-	_reading = {}
+	var names := PackedStringArray()
 	for name_ in _cast:
-		if not _pictures.has(name_):
-			_reading[name_] = Picture.new()
-			if ResourceLoader.exists(OWN % _shown_for(name_)):
-				_reading[name_].texture = load(OWN % _shown_for(name_))
+		if _early.has(name_):
+			_start(name_, _early[name_])
+			_early.erase(name_)
+		elif not _pictures.has(name_):
+			names.append(name_)
+	_reads_early = false
+	_read(names)
+
+
+func _read(names: PackedStringArray) -> void:
+	_reading = {}
+	for name_ in names:
+		_reading[name_] = Picture.new()
+		if ResourceLoader.exists(OWN % _shown_for(name_)):
+			_reading[name_].texture = load(OWN % _shown_for(name_))
 	if _reading:
 		_task = WorkerThreadPool.add_task(func() -> void:
 			for name_ in _reading:
 				prepare(_reading[name_], name_, _shown_for(name_), _people, _scenes))
+
+
+## Everybody of the place that may be next, of whom some will be there.
+func _read_early() -> void:
+	if _people == null or _scenes == null or resting or soon < 0 or soon == _soon:
+		return
+	_soon = soon
+	_early.clear()
+	var names := PackedStringArray()
+	for entry in _people.entries:
+		var name_ := entry.name.to_lower()
+		if (name_.begins_with("pers%02d" % soon) and name_.length() == 8 or name_ == "hero%02d" % soon) and not _pictures.has(name_):
+			names.append(name_)
+	_reads_early = true
+	_read(names)
 
 
 static func _shown_for(name_: String) -> String:
@@ -333,11 +368,12 @@ func _paint_ahead() -> void:
 	_left.erase(name_)
 	_ahead = Picture.new()
 	_reading = {name_: _ahead}
+	_reads_early = false
 	_task = WorkerThreadPool.add_task(prepare.bind(_ahead, name_, name_, _people, _scenes))
 
 
 func _near() -> int:
-	return _place_of(_cast[-1]) if _cast else NewPlaces.FIRST
+	return Rooms.now if Rooms.now >= 0 else NewPlaces.FIRST
 
 
 ## Whether somebody who lives near has no painting yet.

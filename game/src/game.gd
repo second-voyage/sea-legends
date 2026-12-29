@@ -82,6 +82,8 @@ var _papers: NewPapers  # with "New graphics"
 var _hover: NewHover  # and this
 var _curtain: Curtain  # and this: it hides what of the original would be seen while the new pictures are read
 var _buttons := 0
+var _wheel := 0.0  # rows of a list the mouse wheel was turned and that were not sent yet
+var _wheeled := 0
 var _held := {}  # keys the game believes are down
 var _pointer := Vector2(320, 240)
 var _bindings := {}
@@ -568,6 +570,7 @@ func _look_after_sea(delta: float) -> void:
 	for one: Control in [_places, _people]:
 		one.resting = resting
 		one.only_near = fights
+	_people.soon = _places.next()
 	if fights:
 		_duel.nearer = not resting and (_places.has_near_left() or _people.has_near_left())
 	var near: bool = mode == 1 or _papers and _papers.leads_to_sea() or mode == 2 and _deck
@@ -589,11 +592,15 @@ func _look_after_sea(delta: float) -> void:
 		_close_sea()
 	if _sky and mode == 0:
 		_sky.expect(_places.weather())
+		_sky.expect_voyage(_ships.is_ready() and _papers.page.begins_with("map"))
+	elif _sky and _sky.is_cloudy():
+		_sky.expect("storm")  # half of the battles in this weather
 		_deck.expect_ship(_game.get_own_ship())
 	if _ships and _panels:
 		_panels.expect(_ships.kinds())
 	if _ships and _ships.is_ready():
 		_land.prepare()
+		_land.expect_battle(_game.get_place_on_map())
 	if _panels:
 		_panels.soon = _deck != null
 
@@ -885,6 +892,11 @@ func _input(event: InputEvent) -> void:
 		_pointer = at + Vector2(320, 240)
 		_keep_pointer()
 		_game.mouse(floori(_pointer.x), int(_pointer.y), _buttons)
+		if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			# A notch is less than 1 where the system makes slow turns small, or the wheel tells of parts of it.
+			_turn((event.factor if event.factor > 0 else 1.0) * (2 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -2), true)
+	elif event is InputEventPanGesture:
+		_turn(event.delta.y / 1.5, false)
 	elif event is InputEventJoypadButton:
 		if event.pressed and event.button_index == JOY_BUTTON_START:
 			get_viewport().set_input_as_handled()  # it would press a button of the menu
@@ -924,6 +936,22 @@ func _meaning(code: Key) -> Key:
 		if way != KEY_NONE:
 			return way
 	return SettingsPanel.translate(code, _bindings)
+
+
+## The mouse wheel or two fingers over a list of the original, by parts of its rows, down for more than 0. The first notch of a wheel always moves it.
+func _turn(rows: float, notch: bool) -> void:
+	var now := Time.get_ticks_msec()
+	var first := now - _wheeled > 200 or rows * _wheel < 0
+	_wheeled = now
+	_wheel = rows if first else _wheel + rows
+	var whole := int(_wheel)
+	if first and notch and whole == 0:
+		whole = int(signf(rows))
+		_wheel = 0.0
+	else:
+		_wheel -= whole
+	if whole:
+		_game.wheel(whole)
 
 
 ## Moves the original's pointer, by a distance in its own pixels.

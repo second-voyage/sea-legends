@@ -28,6 +28,7 @@ public:
 	void stop() { running = false; if (thread_.joinable()) thread_.join(); }
 	void key(int code) { std::lock_guard<std::mutex> l(lock_); input_.push_back({ code, 0, 0, 0 }); }
 	void mouse(int x, int y, int b) { std::lock_guard<std::mutex> l(lock_); input_.push_back({ -1, x, y, b }); }
+	void wheel(int rows) { std::lock_guard<std::mutex> l(lock_); input_.push_back({ -2, rows, 0, 0 }); }
 	// The newest picture, if there is one since the last call.
 	bool picture(std::vector<u8> &out, int &w, int &h) { std::lock_guard<std::mutex> l(lock_); if (!fresh_) return false; fresh_ = false; out.swap(rgba_); taken = icons_; written = texts_; room = room_; page = page_; place = place_; deck = deck_; front = front_; fight = fight_; fight_front.swap(fight_front_); sea.swap(sea_); film = film_; pointer = pointer_; target = target_; map = map_; paper = paper_; w = w_; h = h_; return true; }
 	// Which parts of a picture differ from the one before: x, y, width, height of each, in steps of 16 pixels.
@@ -52,7 +53,7 @@ public:
 	std::atomic<double> game_ms{ 0 }, load{ 0 };
 	std::atomic<bool> fast{ false }; // four times the speed, without sound
 	std::atomic<int> playing{ 0 };   // Machine::Mode
-	std::atomic<int> own_ship{ -1 }; // see machine.h
+	std::atomic<int> own_ship{ -1 }, here{ -1 }; // see machine.h and papers.h
 	void set_recruits(bool on) { std::lock_guard<std::mutex> l(machine_lock_); if (running) machine->set_recruits(on); else machine->recruits = on; }
 	void set_smooth(bool on) { std::lock_guard<std::mutex> l(machine_lock_); machine->sound.smooth = on; }
 	void set_notes(bool on) { std::lock_guard<std::mutex> l(machine_lock_); machine->set_notes(on); }
@@ -113,7 +114,7 @@ private:
 	// pictures, and then now and then, for those that waited for something else.
 	Same same_; int more_ = 0; double handed_ = -1e9; std::vector<u8> next_px_;
 	bool wanted(bool other) { const double now = machine->ms(), since = now - handed_; if (other) more_ = 3; else if (since >= 0 && since < (more_ ? 14 : 250)) return false; else if (more_) more_--; handed_ = now; return true; }
-	void show() { int w, h; bool other; own_ship = machine->own_ship(); next_picture_ = std::max(next_picture_, machine->ms() - LOOK / 2) + LOOK; machine->patient = machine->people.on; if (!machine->picture(px_, w, h, &other)) return; next_deck_ = machine->deck(next_front_); const auto fight = machine->fight(next_fight_front_); auto film = machine->film();
+	void show() { int w, h; bool other; own_ship = machine->own_ship(); here = machine->papers.here(); next_picture_ = std::max(next_picture_, machine->ms() - LOOK / 2) + LOOK; machine->patient = machine->people.on; if (!machine->picture(px_, w, h, &other)) return; next_deck_ = machine->deck(next_front_); const auto fight = machine->fight(next_fight_front_); auto film = machine->film();
 		if (!same_(w, h, machine->taken, machine->written, machine->room, machine->page, machine->place, next_deck_, next_front_, fight, next_fight_front_, film, machine->pointer, machine->target, machine->battle_map.view, machine->papers.page)) other = true; if (!wanted(other)) return; next_px_ = px_;
 		auto sea = std::make_unique<Machine::Sea>(machine->sea); std::lock_guard<std::mutex> l(lock_); if (sea) motion_.take(*sea, next_deck_.view, machine->ms()); sea_.swap(sea); film_ = std::move(film); pointer_ = machine->pointer; target_ = machine->target; map_ = machine->battle_map.view; paper_ = machine->papers.page; rgba_.swap(next_px_); icons_.swap(machine->taken); texts_.swap(machine->written); std::swap(room_, machine->room); std::swap(page_, machine->page); std::swap(place_, machine->place); deck_ = next_deck_; front_.swap(next_front_); fight_ = fight; fight_front_.swap(next_fight_front_); w_ = w; h_ = h; fresh_ = true; }
 	void loop() {
@@ -123,10 +124,10 @@ private:
 				auto t = Clock::now(); owed += std::chrono::duration<double, std::milli>(t - last).count(); last = t; if (paused) owed = 0;
 				if (owed < 2) { std::this_thread::sleep_for(std::chrono::duration<double, std::milli>(paused ? 4 : std::max(1.0, 2.02 - owed))); continue; }
 				while (machine_lock_.waiting) std::this_thread::yield();
-				std::lock_guard<std::mutex> m(machine_lock_); double n = std::min(owed, 8.0); owed = std::min(owed - n, 100.0); // too slow a computer: the game slows down instead of catching up
+				std::lock_guard<std::mutex> m(machine_lock_); double n = std::min(owed, machine->hastes() ? 2.0 : 8.0); owed = std::min(owed - n, 100.0); // too slow a computer: the game slows down instead of catching up
 				std::vector<Input> in; { std::lock_guard<std::mutex> l(lock_); in.swap(input_); machine->set_light(light_[0], light_[1], light_[2]); }
-				for (auto &i : in) if (i.key >= 0) machine->key((u8)i.key); else machine->mouse(i.x, i.y, i.b);
-				const int FAST = 4; const bool f = fast; machine->run_ms(f ? n * FAST : n); playing = machine->playing(); game_ms = machine->ms(); load = load * 0.95 + 0.05 * std::chrono::duration<double, std::milli>(Clock::now() - t).count() / n;
+				for (auto &i : in) if (i.key >= 0) machine->key((u8)i.key); else if (i.key == -2) machine->turn(i.x); else machine->mouse(i.x, i.y, i.b);
+				const int FAST = 4; const bool f = fast; machine->hurry = owed < 30; machine->run_ms(f ? n * FAST : n); playing = machine->playing(); game_ms = machine->ms(); load = load * 0.95 + 0.05 * std::chrono::duration<double, std::milli>(Clock::now() - t).count() / n;
 				if (machine->ms() >= next_picture_) { show(); if (f) next_picture_ += LOOK * (FAST - 1); }
 				int began = machine->moments.take(); std::string place = began ? machine->moments.place() : "";
 				std::lock_guard<std::mutex> l(lock_); if (began) moment_ = { began, place }; auto &o = machine->sound.out; if (f) o.clear(); sound_.insert(sound_.end(), o.begin(), o.end()); o.clear(); if (sound_.size() > 40000) sound_.erase(sound_.begin(), sound_.end() - 20000);

@@ -400,7 +400,7 @@ public:
 	}
 	void hook() {
 		switch (m.eip - 2 - S) {
-			case WORLD: since_ = std::max(since_, 1); finished_ = false; done_.clear(); deck_now_ = {}; sea_now_ = {}; before_.clear(); behind_.clear(); if (art_ & SEA && !haze_) { haze_ = m.template rd<u32>(S + HAZE); m.template wr<u32>(S + HAZE, KEY); } begin(); { u32 to = m.template rd<u32>(m.r[2] + 0x10); call(to - S, WORLD_END); } return;
+			case WORLD: m.drawn(false); since_ = std::max(since_, 1); finished_ = false; done_.clear(); deck_now_ = {}; sea_now_ = {}; before_.clear(); behind_.clear(); if (art_ & SEA && !haze_) { haze_ = m.template rd<u32>(S + HAZE); m.template wr<u32>(S + HAZE, KEY); } begin(); { u32 to = m.template rd<u32>(m.r[2] + 0x10); call(to - S, WORLD_END); } return;
 			case WORLD_END: if (art_ & LAND && sea_now_.on) land_things(); own_colours(); finish(); messages(); end(); deck_ = false; call(0x19540, 0x51341); return;
 			case SKY: if (third_sky()) { m.eip = S + SKY_PANEL; return; } sky_done(); call(0x50870, 0x16350); return;
 			case ROLL_DECK: deck_ = active_; gun_ = {}; roll(); call(0x11fd0, 0x2ea4b); return;
@@ -412,7 +412,7 @@ public:
 			case GUN1_RIGHT: case GUN1_LEFT: if (leave_out()) { deck_now_.guns = (int)m.r[7]; m.eip += 3; return; } call(DRAW, m.eip - 2 - S + 5); return;
 			case GUN2_RIGHT: case GUN2_LEFT: if (leave_out()) { m.eip += 3; return; } if (deck_) gun_ = sprite(m.r[3]); call(DRAW, m.eip - 2 - S + 5); return;
 			case GUN3: if (leave_out()) { m.eip = S + GUN3 + 5; return; } if (!deck_ || !gun_.w) { call(DRAW, GUN3 + 5); return; } whole_guns(view_, (int)m.r[7]); m.eip = S + GUN3 + 5; return;
-			case SHOW: if (since_) since_ = 2; end(); if (m.template rd<u32>(m.r[4]) == S + SHOWN) { end_front(); copying_ = true; } else if (sea_now_.on && !leave_out()) deck_shown_ = {}; /* a voyage, also straight after a battle */ under_ = m.papers.finished(m.template rd<u32>(m.r[4])); sea_ends(); show(); under_ = nullptr; push(m.r[3]); push(m.r[2]); return;
+			case SHOW: m.drawn(true); if (since_) since_ = 2; end(); if (m.template rd<u32>(m.r[4]) == S + SHOWN) { end_front(); copying_ = true; } else if (sea_now_.on && !leave_out()) deck_shown_ = {}; /* a voyage, also straight after a battle */ under_ = m.papers.finished(m.template rd<u32>(m.r[4])); sea_ends(); show(); under_ = nullptr; push(m.r[3]); push(m.r[2]); return;
 			case SKY_END: if (art_ & SEA) sea_begins(m.template rd<u32>(m.r[5] - 4)); m.r[4] = m.r[5]; return;
 			case STRIP: strip(m.r[0], (int)m.r[2]); push(m.r[5]); m.r[5] = m.r[4]; m.eip++; return;
 			case THING: if (ship(m.r[6]) || boat(m.r[6]) || effect(m.r[6]) || piece(m.r[6]) || land(m.r[6])) { m.r[4] += 4; m.eip += 3; return; } call(DRAW_THING, THING + 5); return;

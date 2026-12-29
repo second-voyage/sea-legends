@@ -32,7 +32,7 @@ public:
 	std::string place() const { return town_ >= 0 && town_ < 20 ? (const char *)m.ptr(S + 0x15131c + 386 * town_, 32) : ""; }
 	int take() { return std::exchange(moment_, NONE); } // what began since the last call
 	void hook() {
-		for (auto &h : HOOKS) if (m.eip - 2 - S == h.at) { m.push(m.r[h.first]); m.push(m.r[h.second]); if (moment_ != TOWN || h.moment != ROOM) moment_ = h.moment, town_ = (int)m.invoke(0x52e90, m.scratch("town")); return; } // a town begins with a room
+		for (auto &h : HOOKS) if (m.eip - 2 - S == h.at) { m.push(m.r[h.first]); m.push(m.r[h.second]); if (moment_ != TOWN || h.moment != ROOM) moment_ = h.moment, town_ = (int)m.invoke(0x52e90, m.scratch("town")); if (h.moment == BATTLE) m.opens(); return; } // a town begins with a room
 		throw Fault("int 0xfb");
 	}
 };

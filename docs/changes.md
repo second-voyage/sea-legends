@@ -16,7 +16,7 @@ a fade, you also see "Enhanced".
 
 ## Changes to the game
 
-Each can be turned off in the settings. Only corrected mistakes of the original that do not change how hard the game is have no switch.
+Each can be turned off in the settings. Only corrected mistakes of the original that do not change how hard the game is, the shorter waits and the mouse wheel have no switch.
 
 - **New graphics** (off unless you turn it on). The menu icons, the arrows and the button to the sea are made
   anew. The ten icons with people show the original's people, repainted and dressed as in the original's icons; your computer makes them
@@ -68,6 +68,8 @@ Each can be turned off in the settings. Only corrected mistakes of the original 
 - **Speech and effects without hiss** (off unless you turn it on). They are recorded at 11 kHz; playing them the old way adds noise above that,
   which this takes away. Music stays as it is.
 - **Large fleets find new crew.** In the original no town offers anyone once the men on all your ships outnumber your leadership.
+- **Shorter waits.** Rooms, menus and maps open several times as fast after a click, and battles and voyages begin sooner. Battles, sword fights and voyages themselves keep their speed.
+- **Mouse wheel.** It moves the list under the pointer, such as the goods of a merchant.
 - **Mistakes of the original corrected.** Shots no longer fly through the bow of a ship, beaten captains become
   prisoners whatever their name, "nearest friendly town" is a friendly one, and more: [bugs.md](bugs.md) and [scripts.md](scripts.md).
 - **Ships do not get stuck.** In the original a ship that touches another one stops, whichever way it is steered, so after boarding you hardly got away, and

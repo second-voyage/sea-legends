@@ -11,6 +11,13 @@ func _init() -> void:
 	_run.call_deferred()
 
 
+## A Mac draws nothing in a window that is covered, but somebody may work beside it.
+func _process(delta: float) -> bool:
+	if not DisplayServer.window_can_draw():
+		RenderingServer.force_draw(false, delta)
+	return false
+
+
 func check(what: String, ok: bool, detail: Variant = "") -> void:
 	print("ok   " if ok else "FAIL ", what, "  ", detail)
 	failed += int(not ok)
@@ -439,6 +446,15 @@ func _run() -> void:
 			for i in 10000:
 				highest = maxf(highest, game.land_height(scene._land.ACROSS * (i % 100) / 100.0, scene._land.ACROSS * floorf(i / 100.0) / 100.0))
 			check("with hills", highest > 20, highest)
+			var ahead: PackedInt32Array = PackedInt32Array([land[0]]) + scene._land._buildings_of(land[0])
+			check("the buildings of a coast are known before a battle", ahead.size() > 1 and scene._land._spots_of(ahead) == scene._land._spots_of(land), ahead.size())
+			scene.set_process(false)
+			scene._land._begin(ahead, true)
+			await wait_for(func() -> bool: return scene._land._task < 0, 20)
+			check("its ground can be made ahead", scene._land._early and scene._land._made.get("heights") is Image)
+			scene.set_process(true)
+			await wait_for(func() -> bool: return scene._land.visible, 20)
+			check("and is that of the battle", scene._land.visible and not scene._land._early and scene._land._made.get("heights") is Texture2D)
 			await wait(1)
 			await shot("11_land")
 			await _map_of_battle(game, data)
@@ -587,6 +603,7 @@ func _run() -> void:
 		await wait(0.3)
 		check("text under the pointer", "Captain: Richard Gray" in scene._icons.text.texts() and scene._pointers.shape() >= 0, scene._icons.text.texts())
 		await shot("10_text_pointer")
+		await _turn_the_wheel()
 		if args.size() > 6:
 			check("loads a room", game.load_state(FileAccess.get_file_as_bytes(args[6])) == "")
 			await wait(0.5)
@@ -1002,11 +1019,43 @@ func _kept_paintings() -> void:
 	for place: int in [3, 20, 11]:
 		left.add("in %d" % place, place)
 	check("first what is near", left.next(12) == "in 11" and left.next(40) == "in 20" and left.next(40, true) == null and left.next(21, true) == "in 20")
+	Rooms.here.assign([12, 20, 3] as Array[int])
+	check("in a town first its own places", left.next(12) == "in 20" and left.next(20, true) == "in 20" and left.next(11) == "in 11")
+	Rooms.here.clear()
 	left.erase("in 11")
 	check("then the next", left.next(12) == "in 20" and left.size() == 2, left.next(12))
 	var people: GDScript = load("res://src/new_people.gd")  # its name here would have it read before GameData is there
 	var dawn: Color = people.calm(Color(0.11, 0.08, 1.27))
 	check("no blue faces early in the morning", dawn.b - dawn.g < 0.31 and dawn.b > dawn.r and people.calm(Color(0.6, 0.59, 0.5)) == Color(0.6, 0.59, 0.5), dawn)
+
+
+## In a shop: 16 rows on the left, of which 12 can be seen, and one on the right.
+func _turn_the_wheel() -> void:
+	var there := func(what: String) -> bool: return what in scene._icons.text.texts()
+	var turn := func(x: float, rows: float, factor := 1.0) -> void:
+		var event := InputEventMouseButton.new()
+		event.position = scene.picture.get_global_transform() * (Vector2(x - 320, 60) + scene.picture.size / 2)
+		event.button_index = MOUSE_BUTTON_WHEEL_DOWN if rows > 0 else MOUSE_BUTTON_WHEEL_UP
+		event.factor = factor
+		event.pressed = true
+		scene._input(event)
+		await wait(0.3)
+	check("the end of the list cannot be seen", there.call("Hull") and not there.call("Pistol"), scene._icons.text.texts())
+	await turn.call(150, 1, 0.1)
+	check("a small turn of the wheel moves it by one row", not there.call("Captain: Richard Gray") or not there.call("Type:"), scene._icons.text.texts())
+	await turn.call(150, 1)
+	await turn.call(150, 1)
+	check("and more to its end", there.call("Pistol") and not there.call("Hull"), scene._icons.text.texts())
+	check("the pointer stays, and no button is pressed", scene._pointer.distance_to(Vector2(150, 300)) < 1 and scene._buttons == 0, [scene._pointer, scene._buttons])
+	await turn.call(500, -1)
+	check("not from the other side, where all can be seen", there.call("Pistol") and not there.call("Hull"), scene._icons.text.texts())
+	await turn.call(150, -1, 0.1)
+	var pan := InputEventPanGesture.new()
+	pan.delta = Vector2(0, -0.5)
+	for i in 40:
+		scene._input(pan)
+	await wait(0.3)
+	check("two fingers move it back", there.call("Hull") and not there.call("Pistol"), scene._icons.text.texts())
 
 
 ## The place behind the people, from the room to the street in front of it.
@@ -1041,6 +1090,7 @@ func _towns_and_rooms(game: Object, data: Node, room: String, menu: String) -> v
 	check("lies under the people", places.get_index() < scene._people.get_index() and scene._people._light.has("in_place"), scene._people._light)
 	await wait_for(all_painted, 60)
 	await wait_for(func() -> bool: return places._now.ready == 1 or scene._painter == null, 60)
+	await wait_for(func() -> bool: return not Curtain.closed, 10)  # something else may take longer
 	RenderingServer.frame_post_draw.disconnect(look)
 	if scene._painter:
 		check("the original's is never seen before it", seen_too_early.is_empty() and Array(scene._curtain.log_).any(func(one: String) -> bool: return "place" in one), [seen_too_early.size(), scene._curtain.log_, "%.2f ms for 1000 pixels" % scene._painter._speed])
@@ -1076,6 +1126,10 @@ func _towns_and_rooms(game: Object, data: Node, room: String, menu: String) -> v
 	check("the name of a way out is on a new scroll", places.scroll.size == Vector2(209, 62) and places._scrolls.is_ready(), [pointed, places.scroll])
 	check("with dark letters on it", scene._icons.text.scrolls == [places.scroll] and scene._icons.text._runs.any(func(run: Dictionary) -> bool: return places.scroll.has_point(run.at)), scene._icons.text.scrolls)
 	check("nothing of the original's lies there", places._front_image.get_region(Rect2i(places.scroll)).get_data().count(255) < 200, places._front_image.get_region(Rect2i(places.scroll)).get_data().count(255))
+	var behind: int = places.next()
+	check("which leads to a room of this town", behind >= 0 and behind != 19 and behind in Rooms.here and Rooms.here[0] == 19 and 13 in Rooms.here, [behind, Rooms.here])
+	await wait_for(func() -> bool: return places._places.has(behind) and scene._people._soon == behind and scene._people._task == -1, 5)
+	check("what is behind it is read before the player goes there", places._places.has(behind) and scene._people._early.keys().any(func(one: String) -> bool: return one.begins_with("pers%02d" % behind)), scene._people._early.keys())
 	await shot("13_scroll")
 	game.mouse(400, 420, 0)  # no way out, and no sky
 	await wait_for(func() -> bool: return not places.scroll.has_area(), 3)
@@ -1331,6 +1385,17 @@ func _panels_and_pointers(game: Object, data: Node, battle: String) -> void:
 	var kinds := func() -> Array: return scene._panels._panels.map(func(one: RefCounted) -> int: return one.kind)
 	await wait_for(func() -> bool: return kinds.call().size() >= 4)
 	check("all four of them", range(4).all(func(one: int) -> bool: return one in kinds.call()), kinds.call())
+	for view in 4:
+		var three := PackedInt32Array([view, 0, 0, 0, 0, 0])  # a ship with three decks of guns
+		for deck in 3:
+			for i in range(-4, 5) if view % 2 else range(-1, 1):
+				three.append_array(PackedInt32Array([0, 4 * i + deck, deck - 7]))
+		var dots: PackedVector2Array = scene._panels.guns_at(three)
+		var nearest := INF
+		for i in dots.size():
+			for k in i:
+				nearest = minf(nearest, dots[i].distance_to(dots[k]))
+		check("each of its guns can be counted, side %d" % view, dots.size() == (27 if view % 2 else 6) and nearest > 5, nearest)
 	var texts: Array = scene._panels.texts()
 	check("with their words and numbers", "Pink" in texts and "“Sea Snake”" in texts, texts)
 	await shot("14_panels")

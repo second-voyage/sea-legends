@@ -79,7 +79,7 @@ Off until you turn it on:
 - **Difficulty of battles** and **trade of other ships**, which correct mistakes that make the game easier or harder.
 - **Smooth, enhanced or repainted** pictures in the original's graphics.
 
-Many mistakes of the original are corrected for everybody. The whole list, with every detail: [docs/changes.md](docs/changes.md).
+Rooms, menus and maps open faster than in the original, and the mouse wheel moves long lists. Many mistakes of the original are corrected for everybody. The whole list, with every detail: [docs/changes.md](docs/changes.md).
 
 ## Keys
 
@@ -92,6 +92,7 @@ Added by the port:
 | Ctrl+F | hold right trigger | fast-forward, four times the speed, without sound |
 | Ctrl+S, Ctrl+L | | quick save and load, anywhere. Off until you turn on "Save anywhere": the original only saves in a church |
 | Alt+Enter | | full screen |
+| Mouse wheel | | moves the list under the pointer |
 
 Moving a letter key in the settings also affects typing the name of a saved game.
 
@@ -132,7 +133,7 @@ Moving a letter key in the settings also affects typing the name of a saved game
 | | Enter, Backspace | next, previous target |
 | | A | attack, transfer, confirm |
 | | F1-F6, F8 | views, tactical map |
-| | hold 1, 2, 3, 4 | wind and speed, your ship, the target, depth of the water; with Ctrl they stay |
+| | hold 1, 2, 3, 4 | wind, speed and which guns are loaded, your ship, the target, depth of the water; with Ctrl they stay |
 | | Shift+B, Shift+L | hero's boat, boat to attack a fort |
 | | Esc | leave the battle |
 | Fencing | left, right | step forward, step back |

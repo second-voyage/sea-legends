@@ -3,7 +3,7 @@ class_name Kept
 ## (a number), which picture it is, and by a hash what it was made from: when one of these is another, the picture is made again and the old file goes. For threads.
 
 const QUALITY := 0.92
-const NEAR := 4  # the places of a town have numbers that follow each other
+const NEAR := 4  # where no town is known: places that belong together often have numbers that follow each other
 
 
 class Left:
@@ -11,6 +11,7 @@ class Left:
 	## Those that were not made yet. They are made for later, when there is time: first what is near the place the player is in.
 	var _places := {}  # of each, the number of its place
 	var _near := -1
+	var _town: Array[int] = []
 	var _best: Variant
 
 	func add(what: Variant, place: int) -> void:
@@ -24,15 +25,16 @@ class Left:
 	func size() -> int:
 		return _places.size()
 
-	## The nearest one; null if there is none, or none that is near and only those are wanted.
+	## The nearest one, see rooms.gd; null if there is none, or none that is near and only those are wanted.
 	func next(near: int, only_near := false) -> Variant:
-		if near != _near:
+		if near != _near or _town != Rooms.here:
 			_near = near
+			_town = Rooms.here.duplicate()
 			_best = null
 			for what: Variant in _places:
-				if _best == null or absi(_places[what] - near) < absi(_places[_best] - near):
+				if _best == null or Rooms.way(near, _places[what]) < Rooms.way(near, _places[_best]):
 					_best = what
-		return null if _best == null or only_near and absi(_places[_best] - near) > NEAR else _best
+		return null if _best == null or only_near and Rooms.way(near, _places[_best]) > (Rooms.ELSEWHERE if near in _town else Rooms.ELSEWHERE + NEAR) else _best
 
 
 ## The files of all that were made in this way: name: file.

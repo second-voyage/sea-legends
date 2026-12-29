@@ -72,12 +72,14 @@ const Method METHODS[] = {
 	{ "get_corrections", {}, INT, [](Game &g, Args, Ret r) { give_int(r, g.p->corrections()); } }, // how many are in place, -1 when some are not. For tests
 	{ "get_mode", {}, INT, [](Game &g, Args, Ret r) { give_int(r, g.p->playing); } }, // 0 scenes, 1 battle, 2 fencing
 	{ "get_own_ship", {}, INT, [](Game &g, Args, Ret r) { give_int(r, g.p->own_ship); } }, // the class of the hero's own ship, 0 to 9 in the order of picture_deck; -1 when there is none yet
+	{ "get_place_on_map", {}, INT, [](Game &g, Args, Ret r) { give_int(r, g.p->here); } }, // of the sea, see Papers::here
 	// The whole state of the game, for saving anywhere. load_state returns an error text, or nothing.
 	{ "save_state", {}, BYTES, [](Game &g, Args, Ret r) { auto d = g.p->snapshot(); void *p = give_array<BYTES>(r, (s64)d.size()); if (!d.empty()) memcpy(p, d.data(), d.size()); } },
 	{ "load_state", { BYTES }, STRING, [](Game &g, Args a, Ret r) { give_text(r, g.p->resume(as_bytes(a[0]))); } },
 	{ "take_moment", {}, STRING, [](Game &g, Args, Ret r) { auto [began, place] = g.p->moment(); give_text(r, began ? std::to_string(began) + " " + place : ""); } }, // the number is a Moments::Moment
 	{ "key", { INT }, NIL, [](Game &g, Args a, Ret) { g.p->key((int)as_int(a[0]) & 255); } },
 	{ "mouse", { INT, INT, INT }, NIL, [](Game &g, Args a, Ret) { g.p->mouse((int)as_int(a[0]), (int)as_int(a[1]), (int)as_int(a[2])); } },
+	{ "wheel", { INT }, NIL, [](Game &g, Args a, Ret) { g.p->wheel((int)as_int(a[0])); } }, // the mouse wheel, by this many rows of a list, down for more than 0
 	// RGBA pixels of the newest picture; empty when nothing changed since the last call.
 	{ "take_picture", {}, BYTES, [](Game &g, Args, Ret r) { if (!g.px.empty()) g.before = g.px, g.old_w = g.w, g.old_h = g.h; bool ok = g.p->picture(g.px, g.w, g.h); size_t n = ok ? g.px.size() : 0; void *d = give_array<BYTES>(r, (s64)n); if (n) memcpy(d, g.px.data(), n); } },
 	// Makes that picture again at once, for example because there is a new person now who is to be left out; also while the game is paused.
@@ -145,13 +147,13 @@ const Method METHODS[] = {
 	// New towns and rooms, see places.h: whether they are looked for at all, and the original's picture of one: the number in its name and its 640x480 colour numbers, and after them the things that may lie there.
 	{ "set_places", { BOOL }, NIL, [](Game &g, Args a, Ret) { g.p->set_places(as_int(a[0]) != 0); } },
 	{ "add_place", { INT, BYTES }, INT, [](Game &g, Args a, Ret r) { give_int(r, g.p->add_place((int)as_int(a[0]), as_bytes(a[1]))); } },
-	// The place of the newest picture; empty when it is off. 18 numbers of 16 bits: the place the game is in (-1 at sea), that which is seen or -1, hour, weather, how bright the
-	// picture is while it fades, of 256, the weather that comes next, which thing lies there or -1, position and size of the part that something is in front of, the same of the scroll with a name, and its red, green and blue, of 256; then for each pixel of that part 255 where it is so.
+	// The place of the newest picture; empty when it is off. 19 numbers of 16 bits: the place the game is in (-1 at sea), that which is seen or -1, hour, weather, how bright the
+	// picture is while it fades, of 256, the weather that comes next, which thing lies there or -1, position and size of the part that something is in front of, the same of the scroll with a name, its red, green and blue, of 256, and the room of the town that the pointer is over the way to or -1; then for each pixel of that part 255 where it is so.
 	{ "picture_place", {}, BYTES, [](Game &g, Args, Ret r) {
 		const auto &q = g.p->place; int l = 640, t = 480, right = 0, bottom = 0; std::vector<u8> d; if (q.wanted >= 0 || q.number >= 0) {
 			for (size_t i = 0; i < q.front.size(); i++) if (q.front[i]) { const int x = (int)(i % 640), y = (int)(i / 640); l = std::min(l, x); right = std::max(right, x + 1); t = std::min(t, y); bottom = y + 1; }
 			if (right <= l) l = t = right = bottom = 0;
-			for (int v : { q.wanted, q.number, q.hour, q.weather, q.bright, q.coming, q.thing, l, t, right - l, bottom - t, q.sign[0], q.sign[1], q.sign[2], q.sign[3], q.paper[0], q.paper[1], q.paper[2] }) d.push_back((u8)v), d.push_back((u8)(v >> 8)); for (int y = t; y < bottom; y++) for (int x = l; x < right; x++) d.push_back(q.front[y * 640 + x] ? 255 : 0);
+			for (int v : { q.wanted, q.number, q.hour, q.weather, q.bright, q.coming, q.thing, l, t, right - l, bottom - t, q.sign[0], q.sign[1], q.sign[2], q.sign[3], q.paper[0], q.paper[1], q.paper[2], q.next }) d.push_back((u8)v), d.push_back((u8)(v >> 8)); for (int y = t; y < bottom; y++) for (int x = l; x < right; x++) d.push_back(q.front[y * 640 + x] ? 255 : 0);
 		}
 		void *p = give_array<BYTES>(r, (s64)d.size()); if (!d.empty()) memcpy(p, d.data(), d.size());
 	} },
@@ -250,11 +252,11 @@ const Method METHODS[] = {
 			for (auto &l : g.films.letters.lines(d, w, (int)(d.size() / w), g.films.letters.credits, true)) { s += (s.size() > 1 ? ",[" : "[") + std::to_string(l.x) + "," + std::to_string(l.y) + "," + Films::quoted(l.text, true); for (auto *v : { &l.places, &l.ends }) { s += ",["; for (size_t i = 0; i < v->size(); i++) s += (i ? "," : "") + std::to_string((*v)[i]); s += "]"; } s += "]"; } }
 		give_text(r, s + "]");
 	} },
-	// The new ground, see land.h; these may be called by another thread than the rest. make_land: an entry of LAND.RES, a Ground::Look and any number of Ground::Spot
-	// as 32-bit numbers; land_part: 0 the heights as 16-bit numbers, 1 the slopes, 2 the cover, 3 the original's heights, 4 how high each square is as 32-bit numbers; land_plants: column, row and a Ground::Sowing.
-	{ "make_land", { BYTES, BYTES, BYTES }, INT, [](Game &g, Args a, Ret r) {
+	// The new ground, see land.h; these may be called by another thread than the rest. make_land: an entry of LAND.RES, a Ground::Look, any number of Ground::Spot
+	// as 32-bit numbers, and how many threads it may use, 0 for all; land_part: 0 the heights as 16-bit numbers, 1 the slopes, 2 the cover, 3 the original's heights, 4 how high each square is as 32-bit numbers; land_plants: column, row and a Ground::Sowing.
+	{ "make_land", { BYTES, BYTES, BYTES, INT }, INT, [](Game &g, Args a, Ret r) {
 		const auto map = as_bytes(a[0]), look = as_bytes(a[1]), spots = as_bytes(a[2]); Ground::Look l; std::vector<Ground::Spot> s(spots.size() / sizeof(Ground::Spot)); if (look.size() == sizeof l) memcpy(&l, look.data(), sizeof l); if (!s.empty()) memcpy(s.data(), spots.data(), s.size() * sizeof(Ground::Spot));
-		give_int(r, look.size() == sizeof l && g.land.make(map.data(), map.size(), l, s));
+		give_int(r, look.size() == sizeof l && g.land.make(map.data(), map.size(), l, s, (int)as_int(a[3])));
 	} },
 	{ "land_part", { INT }, BYTES, [](Game &g, Args a, Ret r) {
 		if (as_int(a[0]) == 0) { const auto &h = g.land.height; auto *p = (u16 *)give_array<BYTES>(r, (s64)h.size() * 2); for (size_t i = 0; i < h.size(); i++) p[i] = Ground::half(h[i]); return; }

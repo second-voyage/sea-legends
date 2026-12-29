@@ -22,6 +22,7 @@
 #include "duel.h"
 #include "notes.h"
 #include "repairs.h"
+#include "wheel.h"
 #include "wide.h"
 #include <functional>
 
@@ -32,6 +33,7 @@ public:
 	static constexpr u32 SHIFT = 0x400000, HEAP = 0x800000, HEAP_END = 0x3000000;
 	Drives drives; SoundCard sound;
 	double speed = 60e6;                      // instructions per second of game time
+	bool hurry = true;                        // whether it may be more for a moment, see rate(). Not while the computer is too slow for it: the sound would stutter
 	int year = 1996, month = 1, day = 1; double day_ms = 12 * 3600e3; // the clock the game starts with
 	std::function<void(const std::string &)> log = [](const std::string &) {};
 
@@ -61,6 +63,9 @@ public:
 		f->pos = AT; if (!drives.write(*f, want, 2)) throw Fault("The settings cannot be saved");
 	}
 	double ms() const { return us_ / 1000; }
+	bool hastes() const { return hurry && ((opens_ && us_ < opens_until_) || (us_ < hasty_ && mode_ >= 0x100 && playing() == SCENE)); } // see rate()
+	void opens() { opens_ = 1; opens_until_ = us_ + 3e6; } // a battle or voyage begins
+	void drawn(bool finished) { if (opens_) opens_ = finished ? opens_ == 2 ? 0 : opens_ : 2; } // its first picture is begun, and finished
 	bool quit = false; int exit_code = 0; bool trace = false; // trace: log everything the sound drivers do
 
 	// Runs the game for this much of its own time.
@@ -71,15 +76,16 @@ public:
 	std::vector<u8> snapshot() {
 		for (int i = 0; wide_.active() && !quit && i < 20000; i++) run_ms(0.25); // not while the code is changed for a wide picture; that takes a moment
 		wide_.stop(); const bool duel = duel_.save_begins(); duel_.remove();
-		wide_.remove(); notes_.remove(); crew_.remove(); deadline.remove(); repairs.remove(); moments.remove(); scripts_.remove(); battle_map.remove(); papers.remove(); State s; state(s); s.seal(); wide_.again(); notes_.insert(); crew_.insert(); deadline.insert(); repairs.insert(); moments.insert(); scripts_.insert(); duel_.insert(); if (duel) duel_.save_ends(vram_.data()); battle_map.insert(); papers.again(); return std::move(s.data);
+		wide_.remove(); notes_.remove(); crew_.remove(); deadline.remove(); repairs.remove(); moments.remove(); scripts_.remove(); battle_map.remove(); papers.remove(); wheel.remove(); State s; state(s); s.seal(); wide_.again(); notes_.insert(); crew_.insert(); deadline.insert(); repairs.insert(); moments.insert(); scripts_.insert(); duel_.insert(); if (duel) duel_.save_ends(vram_.data()); battle_map.insert(); papers.again(); return std::move(s.data);
 	}
 	// Continues from a snapshot. When it cannot be used, this throws and nothing has changed.
 	void resume(std::vector<u8> d) {
 		std::vector<u8> before = snapshot(); auto files = std::move(open_); open_.clear();
 		try { if (d.size() > sizeof ID && d[sizeof ID - 2] != '1' && !State::open(d)) throw std::runtime_error("The quick save is damaged."); State s(std::move(d)); state(s); if (!s.finished()) throw std::runtime_error("The quick save is damaged."); }
-		catch (...) { State s(std::move(before)); state(s); open_ = std::move(files); wide_.reset(); notes_.reset(); crew_.reset(); deadline.reset(); repairs.reset(); moments.reset(); scripts_.reset(); duel_.reset(); battle_map.reset(); papers.reset(); throw; }
+		catch (...) { State s(std::move(before)); state(s); open_ = std::move(files); wide_.reset(); notes_.reset(); crew_.reset(); deadline.reset(); repairs.reset(); moments.reset(); scripts_.reset(); duel_.reset(); battle_map.reset(); papers.reset(); wheel.reset(); throw; }
 		for (int i = 0; i < 128; i++) if (down_[i]) key((u8)(i | 0x80)); // nobody holds these keys any more
-		wide_.reset(); notes_.reset(); crew_.reset(); deadline.reset(); repairs.reset(); moments.reset(); scripts_.reset(); before_box_.clear(); duel_.reset(); battle_map.reset(); papers.reset(); fix(RECRUITS, recruits); fix_bugs(); // the snapshot has the code as it was then
+		hasty_ = 0; opens_ = 0;
+		wide_.reset(); notes_.reset(); crew_.reset(); deadline.reset(); repairs.reset(); moments.reset(); scripts_.reset(); before_box_.clear(); duel_.reset(); battle_map.reset(); papers.reset(); wheel.reset(); fix(RECRUITS, recruits); fix_bugs(); // the snapshot has the code as it was then
 	}
 	enum Mode { SCENE, BATTLE, FENCING };
 	Mode playing() const { u32 fence, battle; memcpy(&fence, &mem[SHIFT + 0x1561cc], 4); memcpy(&battle, &mem[SHIFT + 0x14e408], 4); return fence ? FENCING : battle ? BATTLE : SCENE; }
@@ -114,13 +120,15 @@ public:
 	std::pair<int, int> corrected() const { int n = repairs.count(), all = repairs.total(); auto look = [&](const Fix &f) { all++; n += !memcmp(&mem[SHIFT + f.at], f.now.data(), f.now.size()); }; for (auto &f : BUGS) look(f); for (auto &f : PRICES) look(f); look(DIVISION); if (battle_fixes) look(FLEETS); if (trade_fix) look(TRADE); return { n, all }; }
 	bool skip_intro = false; // presses Escape in each animation before the first menu
 
-	void key(u8 scancode) { if (scancode != 0xe0) down_[scancode & 127] = !(scancode & 128); keys_.push_back(scancode); }
+	void key(u8 scancode) { hasten(); if (scancode != 0xe0) down_[scancode & 127] = !(scancode & 128); keys_.push_back(scancode); }
 	void mouse(int x, int y, int buttons) {
 		int by; x = battle_map.mouse(x, y, buttons, by); int ev = x != mx_ || y != my_ || by != (mouse_.empty() ? battle_map.by() : mouse_.back().ev >> 16); for (int i = 0; i < 2; i++) if ((buttons ^ mb_) >> i & 1) { bool down = buttons >> i & 1; ev |= (down ? 2 : 4) << 2 * i; (down ? press_ : release_)[i]++; }
-		mx_ = x; my_ = y; mb_ = buttons; if (!ev) return;
+		mx_ = x; my_ = y; mb_ = buttons; if (!ev) return; if (ev & 30) hasten();
 		if (ev == 1 && !mouse_.empty() && (u16)mouse_.back().ev == 1) mouse_.pop_back(); mouse_.push_back({ ev | by * 65536, x, y, buttons });
 	}
 	int mouse_buttons() const { return mb_; }
+	// The mouse wheel, by this many rows of a list, down for more than 0; see wheel.h.
+	void turn(int rows) { if (rows && !mb_ && playing() == SCENE && wheel.turn(mx_, rows)) hasten(); }
 	// Lets the game call one of its own functions (documented address) with a text and a number, between two instructions. For tests.
 	void call(u32 address, const std::string &text, u32 value) {
 		memcpy(ptr(SCRATCH, text.size() + 1), text.c_str(), text.size() + 1); saved_.push_back(save()); enter({ CODE_SEL, SHIFT + address }); intf = true; wr<u32>(r[ESP], IDLE + 16); r[EAX] = SCRATCH; r[EDX] = value;
@@ -137,7 +145,7 @@ public:
 	u32 scratch(const std::string &text, u32 offset = 0) { memcpy(ptr(SCRATCH + offset, text.size() + 1), text.c_str(), text.size() + 1); return SCRATCH + offset; }
 
 	BattleMap<Machine> battle_map{ *this }; // see battle_map.h
-	Moments<Machine> moments{ *this }; Deadline<Machine> deadline{ *this }; Repairs<Machine> repairs{ *this }; Scripts<Machine> scripts_{ *this };
+	Moments<Machine> moments{ *this }; Deadline<Machine> deadline{ *this }; Repairs<Machine> repairs{ *this }; Scripts<Machine> scripts_{ *this }; Wheel<Machine> wheel{ *this };
 	Icons icons; std::vector<Icons::Hit> taken; Texts texts; std::vector<Written> written; People people; People::Room room; Pages pages; Pages::View page; Places places; Places::View place; Papers<Machine> papers{ *this }; // what was taken out of the last picture
 	bool patient = false; // whether a picture that the game is still at work on is not to be seen, see drawing()
 	// Takes the icons, the text and the people out of a picture. Without the pointer, which the game draws over them, nothing is hidden, and nothing changes while it moves.
@@ -163,7 +171,7 @@ public:
 			}
 			seen_paper_ = all ? papers.page : nullptr;
 		}
-		px = rest_; taken = seen_taken_; written = seen_written_; room = seen_room_; page = seen_page_; if (places.on) place = seen_place_, std::generate(place.paper, place.paper + 3, [&, k = 0]() mutable { return papers.paper(pal_, k++); }), place.wanted = Places::wanted(mem, SHIFT), place.bright = Places::bright(mem, SHIFT, pal_), places.clock(mem, SHIFT, place); page.language = std::clamp((int)rd<s16>(SHIFT + 0x128f98), 0, 2); if (page.on()) for (auto &c : pointer) page.front[c.y * w + c.x] = 1;
+		px = rest_; taken = seen_taken_; written = seen_written_; room = seen_room_; page = seen_page_; if (places.on) place = seen_place_, std::generate(place.paper, place.paper + 3, [&, k = 0]() mutable { return papers.paper(pal_, k++); }), place.wanted = Places::wanted(mem, SHIFT), place.next = place.wanted < 0 ? -1 : Places::next(mem, SHIFT), place.bright = Places::bright(mem, SHIFT, pal_), places.clock(mem, SHIFT, place); page.language = std::clamp((int)rd<s16>(SHIFT + 0x128f98), 0, 2); if (page.on()) for (auto &c : pointer) page.front[c.y * w + c.x] = 1;
 		auto cover = [&](std::vector<u8> &front, int x, int y, int pw, int ph) { for (auto &c : pointer) if (c.x >= x && c.y >= y && c.x < x + pw && c.y < y + ph) front[(c.y - y) * pw + c.x - x] = 1; };
 		for (auto &t : taken) cover(t.front, t.x, t.y, t.w, t.h);
 		for (auto &t : written) cover(t.front, t.x - Texts::M, t.y - Texts::M, t.w + 2 * Texts::M, t.h + 2 * Texts::M);
@@ -269,13 +277,19 @@ private:
 
 	// --- time
 	double tick_at_ = 0; u32 pit_ = 65536; int pit_byte_ = 0; u8 pit_low_ = 0; bool tick_ = false; std::deque<u8> keys_; u8 scan_ = 0; u64 done_ = 0; double slice_us_ = 0; u64 slice_start_ = 0;
+	// Between a click and the next room, page or map the game computes for up to half a second at the speed of its time. So after a click, a key and each file that is opened, the processor is
+	// faster for a moment, while the clocks, the sound and everything that waits for them go on as always. Not in battles and fights and what else has the small screen, where the speed is felt,
+	// but until the first picture of a battle or voyage is finished: before that the game computes for up to a second.
+	static constexpr double HASTE = 8, MOMENT = 150e3; double hasty_ = 0, haste_ = 1, opens_until_ = 0; int opens_ = 0; // until when; how many times the speed, the same for a whole slice; opens_: 1 from the beginning of a battle or voyage, 2 while its first picture is drawn
+	void hasten() { hasty_ = us_ + MOMENT; }
+	double rate() const { return speed * haste_; }
 	// The exact time inside a slice, from the number of instructions done.
-	double now() const { return slice_us_ + (double)(executed - slice_start_) * 1e6 / speed; }
+	double now() const { return slice_us_ + (double)(executed - slice_start_) * 1e6 / rate(); }
 	void slice(double until) {
 		if (tick_at_ > us_ && tick_at_ < until) until = tick_at_;
 		if (us_ >= tick_at_) { tick_ = true; tick_at_ = std::max(tick_at_ + pit_ * 1e6 / 1193182, us_); }
 		if (skip_at_ && us_ >= skip_at_) { skip_at_ = 0; key(1); key(0x81); }
-		deliver(); slice_us_ = us_; slice_start_ = executed; run(std::max<u64>(1, (u64)((until - us_) * speed / 1e6)), true);
+		deliver(); slice_us_ = us_; slice_start_ = executed; haste_ = hastes() ? HASTE : 1; run(std::max<u64>(1, (u64)((until - us_) * rate() / 1e6)), true);
 		us_ = std::max(now(), us_); slice_us_ = us_; slice_start_ = executed; housekeeping();
 	}
 	void housekeeping() {
@@ -357,7 +371,7 @@ private:
 			return;
 		}
 		switch (n) {
-			case 0x10: return int10(); case 0x21: return int21(); case 0x2f: return int2f(); case 0x31: return int31(); case 0x33: return int33(); case 0xf4: return duel_.hook(); case 0xf1: return battle_map.hook(); case 0xf0: return papers.hook(); case 0xf7: return repairs.hook(); case 0xf8: return deadline.hook(); case 0xf9: return crew_.hook(); case 0xfa: return scripts_.hook(); case 0xfb: return moments.hook(); case 0xfc: return notes_.hook(); case 0xfd: return wide_.hook(); case 0xfe: in_mouse_ = false; restore(saved_.back()); saved_.pop_back(); stop = true; return;
+			case 0x10: return int10(); case 0x21: return int21(); case 0x2f: return int2f(); case 0x31: return int31(); case 0x33: return int33(); case 0xf2: return wheel.hook(); case 0xf4: return duel_.hook(); case 0xf1: return battle_map.hook(); case 0xf0: return papers.hook(); case 0xf7: return repairs.hook(); case 0xf8: return deadline.hook(); case 0xf9: return crew_.hook(); case 0xfa: return scripts_.hook(); case 0xfb: return moments.hook(); case 0xfc: return notes_.hook(); case 0xfd: return wide_.hook(); case 0xfe: in_mouse_ = false; restore(saved_.back()); saved_.pop_back(); stop = true; return;
 			case 0x1a: { u32 t = rd<u32>(0x46c); lo(ECX, t >> 16); lo(EDX, t); lo(EAX, 0); return; }
 		}
 		if (vec_[n].off != IDLE) { enter(vec_[n]); return; }
@@ -377,7 +391,7 @@ private:
 			case 0x30: r[EAX] = 6; r[EBX] = 0; return;
 			case 0x25: vec_[al] = { sel[DS], dx }; return;
 			case 0x35: load_seg(ES, vec_[al].sel & 0xfff8 ? vec_[al].sel : CODE_SEL); r[EBX] = vec_[al].off; return;
-			case 0x3d: { std::string name = text(at); log("open " + name); return handle(drives.open(name)); }
+			case 0x3d: { std::string name = text(at); log("open " + name); hasten(); return handle(drives.open(name)); }
 			case 0x3c: { std::string name = text(at); log("create " + name); return handle(drives.create(name)); }
 			case 0x3e: { bool ok = open_.erase(w(EBX)); return result(ok || w(EBX) < 5, 6); }
 			case 0x3f: { auto f = file(); if (!f) return; n = at < HEAP_END ? std::min<u32>(n, HEAP_END - at) : 0; r[EAX] = n ? drives.read(*f, &mem[at], n) : 0; return result(true); }
@@ -502,7 +516,7 @@ private:
 	// --- ports
 	u8 pic_mask_ = 0;
 	// An access to a sound card takes about a microsecond, at any processor speed. Drivers count on it.
-	void bus() { executed += (u64)(speed / 1e6); sound.advance(now()); }
+	void bus() { executed += (u64)(rate() / 1e6); sound.advance(now()); }
 	u32 port_in(u16 p, int size) override {
 		if (sound.handles(p)) { bus(); u32 v = sound.in(p) | (size > 1 ? sound.in(p + 1) << 8 : 0); if (trace && p != 0x388) log("in " + hex(p) + " " + hex(v)); return v; }
 		switch (p) {
@@ -517,7 +531,7 @@ private:
 	}
 	u64 steady(u16 p) override { // see 0x3da above
 		if (p != 0x3da) return 0; const double t = now(), f = std::fmod(t, 1e6 / 70), line = std::fmod(t, 31.8), left = f < 1000 ? 1000 - f : std::min(1e6 / 70 - f, line < 6 ? 6 - line : 31.8 - line);
-		return left > 0.01 ? (u64)((left - 0.01) * speed / 1e6) : 0;
+		return left > 0.01 ? (u64)((left - 0.01) * rate() / 1e6) : 0;
 	}
 	void port_out(u16 p, u32 value, int size) override {
 		u8 v = (u8)value; if (sound.handles(p)) { bus(); if (trace) log("out " + hex(p) + " " + hex(value)); sound.write(p, v); if (size > 1) sound.write(p + 1, (u8)(value >> 8)); return; }

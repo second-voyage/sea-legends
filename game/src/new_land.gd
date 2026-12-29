@@ -26,6 +26,7 @@ const FORT := 300
 const FORTS: Array[String] = ["fort_stone", "fort_tower", "fort_wood"]
 const POLES: Array[Vector3] = [Vector3(-20, 17.5, -20), Vector3(-17, 17, -17), Vector3(12, 13.5, -12)]  # where their flags stand, on one of the towers
 const CLOTH := Vector2(5.4, 3.4)  # metres
+const STAYS := 300  # milliseconds that the ship has to be at a coast before its ground is made ahead
 ## So much larger or smaller than the models are, as the original's pictures of them: forts, and the seven houses in the order of the game (two are barns).
 const FORT_SIZE := 0.68
 const HOUSE_SIZES: Array[float] = [1.4, 1.4, 1.4, 1.2, 1.4, 1.4, 1.2]
@@ -61,6 +62,11 @@ var _quad := QuadMesh.new()
 var _sowing := PackedByteArray()
 var _game: Object
 var _map := -1
+var _spots := PackedByteArray()  # level ground on it, see _spots_of
+var _early := false  # whether the ground is made for a battle that may come: then it is not on the graphics card yet
+var _coast := -1  # where the ship is on the map of the sea: the map of a battle there, or -1
+var _coast_since := 0
+var _coasts := PackedByteArray()  # for each place on it
 var _things := PackedInt32Array()
 var _files: Files  # that are the same on all maps
 var _built := false  # what is made of them
@@ -256,9 +262,44 @@ func expect(data: PackedByteArray) -> bool:
 	if data.is_empty():
 		return true
 	var numbers := data.to_int32_array()
-	if numbers[0] != _map:
+	if numbers[0] != _map or _early:
 		_begin(numbers)
 	return numbers[0] == _map and _task < 0
+
+
+## Makes the ground ahead for a battle that may begin where the ship is now. place: on the map of the sea, 320x200, or -1.
+func expect_battle(place: int) -> void:
+	if not _built or _wanted or visible or _task >= 0:
+		return
+	if _coasts.is_empty():
+		_coasts = _all_coasts()
+	var coast := _coasts[place] if place >= 0 and place < _coasts.size() else 0
+	if coast != _coast:
+		_coast = coast
+		_coast_since = Time.get_ticks_msec()
+	elif coast > 3 and coast < 255 and coast != _map and Time.get_ticks_msec() - _coast_since > STAYS:  # as in script_get_map_tile, 0x4ea70
+		_begin(PackedInt32Array([coast]) + _buildings_of(coast), true)
+
+
+static func _all_coasts() -> PackedByteArray:
+	var archive := GameData.archive("CARIBMAP.RES")
+	var entry := archive.find("WMLAND.00") if archive else null
+	var areas := SpriteImage.decode(archive.read(entry)) if entry else null
+	return areas.pixels if areas and areas.width == 320 else PackedByteArray([0])
+
+
+## The houses and forts of a map, as the library tells them in a battle: from the original's list of what stands there.
+static func _buildings_of(map: int) -> PackedInt32Array:
+	var found := PackedInt32Array()
+	var archive := GameData.archive("LANDPRG.RES")
+	if archive and map + 1 < archive.entries.size():
+		var number := RegEx.create_from_string("-?\\d+")
+		for line in archive.read(archive.entries[map + 1]).get_string_from_ascii().split("\n"):
+			var fort := line.begins_with("create_fortress")
+			if fort or line.begins_with("create_house"):
+				var n := number.search_all(line).map(func(one: RegExMatch) -> int: return one.get_string().to_int())
+				found.append_array([FORT, n[0], n[1], 0, 0, 0, 0] if fort else [HOUSE + n[0], n[1], n[2], 0, 0, 0, 0])
+	return found
 
 
 ## Whether the land that belongs into the picture is still missing there. The game waits as well, and so what has to be got ready stays the same.
@@ -279,7 +320,7 @@ func show_land(data: PackedByteArray, sky: NewSky, behind: float) -> void:
 		sky.set_land({})
 		return
 	var numbers := data.to_int32_array()
-	if numbers[0] != _map:
+	if numbers[0] != _map or _early:
 		_begin(numbers)
 	if not _ready_to_show:
 		sky.set_land({})
@@ -310,7 +351,7 @@ func look() -> void:
 ## For the map of a battle, which can be opened before the land was ever seen: the original's heights in this one of the game's maps ("map").
 ## Empty until they are there. things: those that stand on it, NUMBERS for each.
 func ground_of(map: int, things: PackedInt32Array) -> Dictionary:
-	if map != _map:
+	if map != _map or _early:
 		_begin(PackedInt32Array([map]) + things)
 	return _made if _ready_to_show and map == _map else {}
 
@@ -352,43 +393,65 @@ func _look_from(canvas: Vector2, horizon: float, roll: float, behind: float) -> 
 		_far.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
-## Another map: its ground is made in the background.
-func _begin(numbers: PackedInt32Array) -> void:
+## Another map: its ground is made in the background. early: for a battle that may come, with less haste; what is not known yet about the buildings does not matter.
+func _begin(numbers: PackedInt32Array, early := false) -> void:
 	if _task >= 0:
 		if not WorkerThreadPool.is_task_completed(_task):
 			return
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
+	var spots := _spots_of(numbers)
+	var there := _early and numbers[0] == _map and spots == _spots and not _made.is_empty()
 	_map = numbers[0]
+	_spots = spots
+	_early = early
 	prepare()
 	_ready_to_show = false
 	_much = 0
 	hide()
 	if _sky:
 		_sky.set_land({})  # the ground is no longer to be asked for
+	if there:
+		_task = WorkerThreadPool.add_task(_bring)
+		return
+	_made = {}
 	var archive := GameData.archive("LAND.RES")
 	if archive == null or _map + 1 >= archive.entries.size():
 		return
+	_task = WorkerThreadPool.add_task(_make.bind(archive.path, _map + 1, _spots, early))  # the first one is the whole archive
+
+
+## The level ground around its buildings, as Ground::Spot in native/land.h.
+static func _spots_of(numbers: PackedInt32Array) -> PackedByteArray:
 	var spots := PackedFloat32Array()
 	for at in range(1, numbers.size(), NUMBERS):
 		if numbers[at] >= HOUSE:
 			spots.append_array([numbers[at + 1] / 2048.0 + 400, 400 - numbers[at + 2] / 2048.0, (48.0 if numbers[at] >= FORT else 20.0) * _size_of(numbers[at])])
-	_task = WorkerThreadPool.add_task(_make.bind(archive.path, _map + 1, spots.to_byte_array()))  # the first one is the whole archive
+	return spots.to_byte_array()
 
 
-func _make(path: String, number: int, spots: PackedByteArray) -> void:
+func _make(path: String, number: int, spots: PackedByteArray, early: bool) -> void:
 	var made := {}
 	var archive := ResArchive.open(path)
 	var map := archive.read(archive.entries[number])
 	var look := PackedFloat32Array(GROUND.values())
-	if _game.make_land(map, look.to_byte_array(), spots):
+	if _game.make_land(map, look.to_byte_array(), spots, maxi(OS.get_processor_count() / 2, 1) if early else 0):
 		var pictures: Array[Image] = [Image.create_from_data(POINTS, POINTS, false, Image.FORMAT_RH, _game.land_part(0)), Image.create_from_data(POINTS, POINTS, false, Image.FORMAT_RG8, _game.land_part(1)), Image.create_from_data(POINTS / 2, POINTS / 2, false, Image.FORMAT_RGB8, _game.land_part(2)), Image.create_from_data(800, 800, false, Image.FORMAT_R8, _game.land_part(3))]
 		var names: Array[String] = ["heights", "slopes", "cover", "map"]
 		for i in 4:
 			pictures[i].generate_mipmaps()
-			made[names[i]] = Files.upload(pictures[i])
+			made[names[i]] = pictures[i]
 		made["highest"] = _all_highest(_game.land_part(4).to_float32_array())
 	_made = made
+	if not early:
+		_bring()
+
+
+## To the graphics card.
+func _bring() -> void:
+	for part: String in _made:
+		if _made[part] is Image:
+			_made[part] = Files.upload(_made[part])
 
 
 ## From the squares of the plants to pieces twice, four times ... as large.
@@ -426,7 +489,7 @@ func _process(delta: float) -> void:
 	if _task >= 0 and _built and WorkerThreadPool.is_task_completed(_task):
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
-		if _made.is_empty():
+		if _made.is_empty() or _early:
 			return
 		for m in _materials:
 			if m.shader.resource_path.contains("land_ground"):

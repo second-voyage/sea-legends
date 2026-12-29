@@ -23,6 +23,7 @@ The player's own `SL.COD` is loaded and run by an x86 interpreter. Around it is 
 | `icons.h`, `texts.h`, `people.h` | take the menu icons, the text and the people out of the picture for "New graphics" |
 | `pages.h` | finds the wooden pages and boxes of the menus in it |
 | `hover.h` | tells which text that can be clicked is under the pointer, for "New graphics" |
+| `wheel.h` | the mouse wheel in the lists of the menu pages |
 | `duel.h` | the numbers of a sword fight instead of its picture, for "New graphics" |
 | `fencers.h` | takes the blade out of a painted fighter and works out the round forms |
 | `places.h` | recognises the towns and rooms in the picture, for new ones |
@@ -51,6 +52,11 @@ The game's thread must do little, above all while the game only waits, and still
 - Voyages wait for the display at port `0x3da` for every colour they set. `Machine::steady` says how long the port stays the same, and `Cpu::poll` does that many rounds at once.
 - A picture is looked at every 8 ms of the game and handed on when the pixels or anything that goes with them is another one (`same.h`), then three times more, because `new_pointers.gd` counts pictures,
   and four times a second. Only rows with other pixels are turned into colours again.
+- Between a click and the next room, page or map the original computes for up to 0.8 s at this speed. So after each click, key and opened file the processor is eight times as fast for 150 ms
+  (`Machine::rate`), while the clocks, the timer, the display and the sound card go on as always. Only on the screen of 640x480, so not in battles, sword fights, voyages and cartoons, whose speed one feels. With it
+  the merchant's room is there after 0.1 s of the game instead of 0.6 s, the page with the goods after 0.13 s instead of 0.8 s. Holding a key or a button does the same as before (compared on the map and in a shop).
+  It is also that fast from the beginning of a battle or voyage (`start_battle`, see `moments.h`) until its first picture is finished (`Machine::opens`): 0.2 s instead of 1 s for a battle at a coast.
+  `Player::loop` leaves it out while the game is more than 30 ms behind, as on a slow computer: the sound would stutter. In the headless player: `hurry on|off`.
 - After a change here: `cpu_test <count>` runs random programs both ways (see [DEVELOPMENT.md](../DEVELOPMENT.md), "Tests"). Whole games were compared too, with random keys, settings, saves and loads: 752 saved states, with the whole
   state of the machine, the sound and the pictures the same at every moment.
 
@@ -60,6 +66,8 @@ The game's thread must do little, above all while the game only waits, and still
 - With the setting off nothing of it is there. With it, each screen has only its own: what is not needed goes after some seconds (`REST`, `KEEP`, `SEA_STAYS`). All of the
   sea (`_open_sea` in `game.gd`: sky, land, ships, smoke, decks) is there at sea and where that is near: at the map of the sea and beside the boatswain
   (`NewPapers.leads_to_sea`). When a saved moment at sea is loaded, the game waits until all is read (`_take_picture`).
+- The original draws lots for the weather when a voyage begins. So the clouds of all four are there while the map of the sea is open (`NewSky.expect_voyage`), but no longer: they are 57 MB each.
+  With many clouds, half of the battles are in a storm, so those of the storm are read during such a voyage.
 - Large files are read by `Files` (`files.gd`), one after the other, in a thread of its own. The engine (4.8) keeps a buffer for each large picture that is brought to the card at
   the same time, for ever, so pictures made by other threads go through `Files.upload` and there are only two such buffers. It also keeps for ever what a task of its
   `WorkerThreadPool` reads with `load()`: tasks must use `Files.read` only for what stays anyway. Shaders must not go through `Files`: for one with an `#include`, `load()` waits
@@ -213,8 +221,11 @@ undoes the changes, copies the middle 320 pixels to the original's own buffer an
   heights of the ground near by (0x11c56, 0x1190d), and the stones, trees, houses and forts. `picture_land` tells which of the maps in `LAND.RES`
   it is and what stands on it, with the turn of each thing, and how whole a fort is and whose. Voyages have no such map, and so no land.
   - `native/land.h` makes the ground from the map, which has 800 x 800 places of 32.4 m: heights every 8.1 m, with beaches, a sea floor, hills and
-    mountains. The game itself goes on with its own map, so ships run aground where they always did. That takes 0.1 to 0.3 s, in the
+    mountains. The game itself goes on with its own map, so ships run aground where they always did. That takes 0.3 to 0.5 s, in the
     background. Most of it is `carve`, for each point of the land: so that has no branches or calls inside, and does four at a time.
+  - Which map a battle has depends only on where the ship is on the map of the sea (0x4ea70: each place of `WMLAND.00` in `CARIBMAP.RES` has its number), and the houses and forts are a list in `LANDPRG.RES`.
+    So when the ship has been at another coast for 0.3 s, in its town or on a voyage, the ground for a battle there is made ahead (`expect_battle`, `get_place_on_map`), by half of the processor's cores. It
+    stays in the computer's memory and only goes to the graphics card when that battle begins, and only if the game then tells the same buildings.
   - It is there from the first picture on. Before a battle the ground is made (`expect`) while the sea waits for its paintings anyway, and then what stands on it is planted and drawn unseen (`waits`): so long
     the curtain is closed and the game stands still. The files are read as soon as the ships are ready, near every sea. Only where that takes longer than the curtain waits does the land come out of the haze.
     When another moment of the same battle is loaded, all plants around the new place come in one picture (`look`).
@@ -252,12 +263,19 @@ undoes the changes, copies the middle 320 pixels to the original's own buffer an
     look are at its beginning. Lines, letters and numbers are drawn by the engine, everything else is in `game/data/panels`, made by `art/panels.py` and
     `art/panel_ships.py` in Blender. Each class of ship has its hull and masts, and each sail set and rolled up; so those that are lost are missing, in the original's order.
     The part of the hull that is lost is only a shade, from the bow to the mark on the scale below it.
+    The dots for the guns (key 1) are at the edge of the ship, one row for each gun deck, so all 28 of a battleship can be counted (`guns_at`). The original's marks for two or three decks run into each other.
   - The pictures are read in the background when there is a sea, and dropped 6 s after it is gone. Only when all are there is bit 256 set, so there is never a mixture.
   - The three faces are the original's own, from the player's `BATTLE.RES`, painted anew by `painter.gd` at the start.
 - A duel begins while the world is still being drawn (0x71290), so everything that is changed for a picture has to be put back there too.
 - Snapshots are taken between two worlds and without the changes, so they fit any width.
 
 When the program is not the known version, nothing is changed and battles stay 4:3.
+
+## The mouse wheel
+It moves the lists of the menu pages (goods, crew, ships), with and without "New graphics". The original knows no wheel. `native/wheel.h` looks which list is under the pointer. Then the place where the page
+waits for something to happen (0x364e3) becomes `int 0xf2` until the game comes by. There the first row is changed, and the game goes on at the end of its own function for the arrow keys (0x35d86), which draws the
+list. As with its keys for a page, the chosen row stays chosen while it can be seen, and else it is the first or last one that can. `_turn` in `game.gd` makes rows of the turns: two for a notch, by parts for two fingers on
+a trackpad, and at least one for the first notch, because macOS makes slow turns very small.
 
 ## Price notebook
 
@@ -363,9 +381,12 @@ is made before anybody can know what is on it. So:
 - When the port's own menu has just gone (after a quick load, or when "New graphics" was switched on) the last picture of the window still has it. So the one before the menu is kept (`Curtain.before_menu`).
 - What was painted is kept (`game/src/kept.gd`): places, people, towns in their frames, the pale pictures of the menus, the ships of the map, the fencers and the icons with people, all in the player's folder,
   about 65 MB. The name of a file has a version, and a hash of what it was made from. What is not there yet is painted ahead in quiet moments, with 40% of a frame's time: first what is near the place
-  one is in, then the men of the sword fights, then everything else. After 6 or 7 minutes in towns (M1 Pro) nothing is left. At sea, in
+  one is in (in a town its own rooms, `game/src/rooms.gd`), then the men of the sword fights, then everything else. After 6 or 7 minutes in towns (M1 Pro) nothing is left. At sea, in
   fights and during films nothing is painted ahead (`Painter.resting`), but for the two of the fight that is on.
-- Usual waits: 50 to 150 ms for a place, a page or a film whose pictures are kept, 1.3 s for a place that nobody has painted yet, up to 1.2 s for the first battle or voyage (2 s at a coast), 0.6 to 0.9 s for a later battle at another coast.
+- In a town the pointer is over a door for a moment before the player clicks. `picture_place` tells which one (0xccf28, the way whose name the game shows), `rooms.gd` knows from the player's own `ROOM.RES` which place is behind
+  it, and that and everybody who can be there are read already. The map of the sea, which a key shows, is there wherever a place is.
+- Usual waits: none for a room of a town, 50 to 150 ms for another place, a page or a film whose pictures are kept, 1.3 s for a place that nobody has painted yet, 0.3 s for a voyage and 0.6 s for a battle at a coast
+  (0.8 s and 1.7 s before the original hurried there and the clouds and the ground were made ahead). All that belongs to the sea takes 2.4 s to read, from the moment the deck or the map is there; who sets sail sooner waits for the rest.
 - The game draws on the screen itself, line by line. A 640x480 picture that is not that of the look before, 8 ms ago, may be from the middle of that. It is only taken when it is the same twice, or after 6 looks
   (`Machine::drawing`, only in the port, not in the headless player). A menu page with squares that are nothing known is left out for up to 8 looks (`Pages::unfinished`), as papers are.
 - To test it: let everything that is the original's have one colour (give `show_picture` other pixels) and look at every frame that is drawn.
@@ -548,7 +569,7 @@ people, and drawn under them with the sky of the port, the light of the hour, a 
   - `dark`: how much of the night gets there. 1 outdoors and with candles, 0.62 in other rooms. `things`: see above.
 - `game/src/new_places.gd` reads the place from the player's own `SCENE.RES` in a thread and could show it at once in the new light. The painter makes it four times as large
   when the people are done; it begins as soon as the game is on its way to the place, or long before in a quiet moment. It is kept as a WebP of about 0.6 MB in `user://places` (all 74: about 45 MB), named after its version, number and content.
-  Three paintings stay in memory, 26 MB each.
+  Four paintings stay in memory, 26 MB each: also that of the room behind the door that the pointer is over.
 - The scroll with the hour and the name of a way out is the one of the map of the sea, and so is the new one. The game remembers where it has drawn the last one (0xce238), the picture says whether it is still
   there (`Papers::sign`). It is as bright as its colour in the palette.
 - `game/shaders/place_light.gdshaderinc` is the light, for the place and for the figures: outdoors the colours of `new_sky.gd`, warm on what is bright and that of the sky on

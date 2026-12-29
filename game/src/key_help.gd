@@ -8,6 +8,7 @@ const PAGES := {
 	"Towns and map": [
 		[["Everywhere", [
 			["Choose", ["Mouse"], "Left stick, A"],
+			["Move a long list", ["Mouse wheel"], ""],
 			["Main menu", [KEY_F10], "Right shoulder"],
 			["Map", [KEY_F9], "Y"],
 			["Boatswain", [KEY_F7], "Left shoulder"],
@@ -41,7 +42,7 @@ const PAGES := {
 			["Other views", ["F1 - F6"], "Press stick"],
 			["Tactical map", [KEY_F8], "Y"],
 		]], ["Hold to see (with Ctrl: keep)", [
-			["Wind and speed", ["1"], ""],
+			["Wind, speed and your guns", ["1"], ""],
 			["Your ship", ["2"], ""],
 			["The target", ["3"], ""],
 			["Depth of the water", ["4"], ""],

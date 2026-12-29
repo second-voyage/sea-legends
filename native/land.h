@@ -23,7 +23,8 @@ public:
 	std::vector<u8> slope; // N x N x 2: x and z of the normal, 128 is 0
 	std::vector<u8> cover; // COVER x COVER x 3: wood, everything that grows, how far away buildings are
 
-	bool make(const u8 *d, size_t size, const Look &look, const std::vector<Spot> &spots) {
+	bool make(const u8 *d, size_t size, const Look &look, const std::vector<Spot> &spots, int hands = 0) { // hands: how many threads it may use at most, 0: all
+		hands_ = hands;
 		std::vector<float> h; if (!read(d, size, h)) return false; map.assign(h.begin(), h.end());
 		// Steps of the heights are smoothed away, more where one step is a high one.
 		std::vector<float> soft = blurred(h, 1.2f), softer = blurred(h, 3.0f); for (size_t i = 0; i < soft.size(); i++) soft[i] += (softer[i] - soft[i]) * clip((soft[i] - 135) / 30);
@@ -78,11 +79,12 @@ public:
 		u32 b; memcpy(&b, &v, 4); const u32 sign = b >> 16 & 0x8000; const int e = (int)(b >> 23 & 255) - 112; if (e <= 0) return (u16)sign; if (e > 30) return (u16)(sign | 0x7bff); return (u16)((sign | (u32)e << 10 | (b >> 13 & 1023)) + (b >> 12 & 1));
 	}
 private:
+	inline static thread_local int hands_ = 0;
 	static float clip(float v) { return std::min(std::max(v, 0.0f), 1.0f); }
 	static u8 byte(float v) { return (u8)(clip(v) * 255 + 0.5f); }
 	static float at(const std::vector<float> &v, int x, int y) { return v[(size_t)std::clamp(y, 0, N - 1) * N + std::clamp(x, 0, N - 1)]; }
 	static void rows(int n, const std::function<void(int)> &one) {
-		const int hands = std::clamp((int)std::thread::hardware_concurrency(), 1, 16); std::atomic<int> next{ 0 }; std::vector<std::thread> all;
+		const int all_hands = (int)std::thread::hardware_concurrency(), hands = std::clamp(hands_ ? std::min(hands_, all_hands) : all_hands, 1, 16); std::atomic<int> next{ 0 }; std::vector<std::thread> all;
 		auto work = [&] { for (int from; (from = next.fetch_add(16)) < n;) for (int y = from; y < std::min(from + 16, n); y++) one(y); };
 		for (int i = 1; i < hands; i++) all.emplace_back(work); work(); for (auto &t : all) t.join();
 	}

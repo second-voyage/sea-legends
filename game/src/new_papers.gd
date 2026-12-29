@@ -326,6 +326,8 @@ func _look_after() -> void:
 				needed.append_array(_files(near))
 	if is_instance_valid(_people) and _people.has(BOATSWAIN):
 		needed.append_array(_files("sea"))  # he shows the map
+	if is_instance_valid(_places) and _places.covers():
+		needed.append_array(_files("sea"))  # there a key shows it
 	if NewBook.PAGES.has(str(_game.picture_film()).get_slice(" ", 0)):
 		needed.append_array(_files("start"))  # these films end at the book
 	# A voyage begins from the map or the deck, or goes on when a battle has faded out. The original's chart is only left out when there is ours.

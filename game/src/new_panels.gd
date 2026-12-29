@@ -37,6 +37,8 @@ const LIGHT: Dictionary[int, Color] = {2: Color(0.88, 0.76, 0.76), 3: Color(0.78
 # Wind and speed
 const COMPASS := Vector2(73, 37)
 const GUNS: Array[Color] = [Color8(255, 252, 240), Color8(240, 52, 38), Color8(96, 100, 112)]  # ready, being loaded, nobody there
+const GUN := 2.2  # radius
+const DECK := 5.6  # between the guns of two decks
 const GAUGES: Array[float] = [13.0, 133.0]
 const WIND := Color(1.55, 1.75, 1.9)  # makes the steel of the arrow as light as the original's
 # A ship
@@ -353,11 +355,11 @@ func _draw_wind(panel: Plate) -> void:
 	if known:
 		var turn := (1 - panel.v[0]) * PI / 2  # the bow is to the left when you look over the right side
 		_lay(_picture("top"), COMPASS + Vector2(-2.8, 0).rotated(turn) / PIXEL, 109, turn)
-		for i in range(6, panel.v.size() - 2, 3):
-			var at := Vector2(panel.v[i + 1], panel.v[i + 2]) * PIXEL * (Vector2(0.76, 1.08) if panel.v[0] % 2 else Vector2(1.08, 0.76)) + Vector2(-0.8, 0).rotated(turn)
-			_move(COMPASS)
-			draw_circle(at, 3.2, Color8(24, 8, 6), true, -1, true)
-			draw_circle(at, 2.5, GUNS[panel.v[i]], true, -1, true)
+		var at := guns_at(panel.v)
+		_move(COMPASS)
+		for i in at.size():
+			draw_circle(at[i], GUN + 0.7, Color8(24, 8, 6), true, -1, true)
+			draw_circle(at[i], GUN, GUNS[panel.v[6 + 3 * i]], true, -1, true)
 		var from := up + panel.moving[2] * TAU / 1000
 		_lay(_picture("arrow"), COMPASS + Vector2.UP.rotated(from) * 39.1 / PIXEL, 17, from + PI, WIND)
 	for i in 2:
@@ -376,6 +378,39 @@ func _draw_wind(panel: Plate) -> void:
 		if known:
 			var value := panel.moving[3] / 1000.0 if i == 0 else (panel.moving[4] + 96) / 352.0
 			_lay(_picture("slide"), middle + Vector2(-9.5, long * (0.5 - clampf(value, 0, 1))) / PIXEL, 26.2)
+
+
+## Where the guns are that can be seen from this side, in units from the middle of the compass: at the edge of the ship, and along it where the original has them. It draws the guns of two
+## or three decks into each other; here each deck has a row, the lowest one farthest out. At the bow and the stern all are in one.
+static func guns_at(v: PackedInt32Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var side := v[0] % 2 == 1
+	var decks: Array[PackedInt32Array] = []
+	var deck_of := PackedInt32Array()
+	var all := PackedInt32Array()
+	for i in range(6, v.size() - 2, 3):
+		var x := v[i + 1]
+		var deck := 0
+		while deck < decks.size() and Array(decks[deck]).any(func(other: int) -> bool: return absi(other - x) < 3):
+			deck += 1
+		if deck == decks.size():
+			decks.append(PackedInt32Array())
+		decks[deck].append(x)
+		deck_of.append(deck)
+		all.append(x)
+	var sorted := all.duplicate()
+	sorted.sort()
+	for i in all.size():
+		var x := all[i] * 2.1
+		if side:
+			var astern := all[i] * 1.62 * (1 if v[0] == 1 else -1) + 5.0  # from the middle of the ship; the bow is at -34, the stern at 49
+			var half := 9.2 * sqrt(1 - pow(clampf((-5 - astern) / 27.0, 0, 1), 2.2)) if astern < -5 else 9.3 - maxf(0, astern - 27) * 0.07
+			out.append(Vector2(astern * (1 if v[0] == 1 else -1), -half - GUN - 0.8 - DECK * (decks.size() - 1 - deck_of[i])))
+		else:
+			if all.size() > 2:
+				x = (sorted.find(all[i]) - (all.size() - 1) / 2.0) * DECK
+			out.append(Vector2(x, -GUN - 0.8 - (49.5 if v[0] == 2 else 32.0 - 0.09 * x * x - 0.25 * absf(x))))
+	return out
 
 
 ## On a scale that stands, from its right edge. wide: how much of it.

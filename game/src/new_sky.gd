@@ -86,6 +86,7 @@ var _textures: Dictionary[String, Texture2D] = {}  # of the weather shown
 var _weather := ""
 var _coming := ""
 var _files: Files  # of the weather that comes
+var _others: Files  # of all weathers, while a voyage may begin
 var _on := false
 var _kind := 0
 var _true_hour := 12
@@ -310,11 +311,32 @@ static func clouds_of(weather: String) -> Array:
 func expect(weather: String) -> void:
 	if weather != _coming and weather != _weather:
 		_coming = weather
-		_files = Files.new(clouds_of(weather), true)
+		_files = Files.new()
+		for path: String in clouds_of(weather):
+			if _others and _others.has(path):
+				_files.put(path, _others.take(path))
+			else:
+				_files.want([path], true)
+
+
+## The game draws lots for the weather of a voyage when that begins. So while it may, the clouds of all are there. (That is 57 MB on the graphics card for each, so not for longer.)
+func expect_voyage(may_begin: bool) -> void:
+	if not may_begin:
+		_others = null
+	elif _others == null:
+		_others = Files.new()
+		for weather in WEATHERS:
+			if weather != _weather and weather != _coming:
+				_others.want(clouds_of(weather))
 
 
 func has(weather: String) -> bool:
 	return weather == _weather or weather == _coming and _files.is_ready()
+
+
+## Whether it may become a storm when a battle begins.
+func is_cloudy() -> bool:
+	return _weather == "many"
 
 
 ## The clouds of one weather, read in the background; the first ones at once.
@@ -328,6 +350,7 @@ func _take_clouds(weather: String) -> void:
 	_weather = _coming
 	_coming = ""
 	_files = null
+	_others = null
 
 
 func _process(delta: float) -> void:

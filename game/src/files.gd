@@ -56,7 +56,7 @@ func is_ready() -> bool:
 ## Reads it at once if its turn has not come.
 func take(path: String) -> Resource:
 	if not has(path):
-		_put(path, load(path))
+		put(path, load(path))
 	return _read[path]
 
 
@@ -67,7 +67,8 @@ func forget(path: String) -> void:
 	_lock.unlock()
 
 
-func _put(path: String, what: Resource) -> void:
+## What is there already, from somewhere else.
+func put(path: String, what: Resource) -> void:
 	_lock.lock()
 	_missing.erase(path)
 	_read[path] = what
@@ -91,7 +92,7 @@ static func _work() -> void:
 		var whose: Files = next[0].get_ref()  # perhaps nobody wants it any more
 		_lock.lock()
 		if whose and whose._missing.has(next[1]):
-			whose._put(next[1], what)
+			whose.put(next[1], what)
 		_lock.unlock()
 
 
