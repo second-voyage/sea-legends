@@ -3,6 +3,7 @@
 #include "films.h"
 #include "land.h"
 #include "third_party/gdextension_interface.h"
+#include "launcher.h" // the last: on Windows it brings the names of the system
 
 namespace {
 GDExtensionClassLibraryPtr library; GDExtensionInterfaceGetProcAddress proc;
@@ -45,7 +46,7 @@ template <int TYPE> void *give_array(GDExtensionVariantPtr r, s64 size) {
 	else { API(GDExtensionInterfacePackedVector2ArrayOperatorIndex, packed_vector2_array_operator_index); return packed_vector2_array_operator_index(p, 0); }
 }
 
-struct Game { std::unique_ptr<Player> p = std::make_unique<Player>(); std::vector<u8> px, before; std::vector<s16> pcm; std::vector<float> moved; Ground land; Films films; int w = 0, h = 0, old_w = 0, old_h = 0; };
+struct Game { std::unique_ptr<Player> p = std::make_unique<Player>(); Launcher launcher; std::vector<u8> px, before; std::vector<s16> pcm; std::vector<float> moved; Ground land; Films films; int w = 0, h = 0, old_w = 0, old_h = 0; };
 using Args = const GDExtensionConstVariantPtr *; using Ret = GDExtensionVariantPtr;
 struct Method { const char *name; std::vector<int> args; int result; void (*call)(Game &, Args, Ret); };
 enum { NIL = GDEXTENSION_VARIANT_TYPE_NIL, BOOL = GDEXTENSION_VARIANT_TYPE_BOOL, INT = GDEXTENSION_VARIANT_TYPE_INT, FLOAT = GDEXTENSION_VARIANT_TYPE_FLOAT, STRING = GDEXTENSION_VARIANT_TYPE_STRING, BYTES = GDEXTENSION_VARIANT_TYPE_PACKED_BYTE_ARRAY, VECTORS = GDEXTENSION_VARIANT_TYPE_PACKED_VECTOR2_ARRAY, FLOATS = GDEXTENSION_VARIANT_TYPE_PACKED_FLOAT32_ARRAY };
@@ -77,6 +78,12 @@ const Method METHODS[] = {
 	{ "save_state", {}, BYTES, [](Game &g, Args, Ret r) { auto d = g.p->snapshot(); void *p = give_array<BYTES>(r, (s64)d.size()); if (!d.empty()) memcpy(p, d.data(), d.size()); } },
 	{ "load_state", { BYTES }, STRING, [](Game &g, Args a, Ret r) { give_text(r, g.p->resume(as_bytes(a[0]))); } },
 	{ "take_moment", {}, STRING, [](Game &g, Args, Ret r) { auto [began, place] = g.p->moment(); give_text(r, began ? std::to_string(began) + " " + place : ""); } }, // the number is a Moments::Moment
+	// What the player did, see deeds.h: a line for each, 1 if a loaded game had it already, else 0, and the event. "1 " alone: a game was loaded.
+	{ "take_deeds", {}, STRING, [](Game &g, Args, Ret r) { std::string t; for (auto &d : g.p->deeds()) t += (d.earlier ? "1 " : "0 ") + d.event + "\n"; give_text(r, t); } },
+	{ "launcher_start", { STRING, STRING }, NIL, [](Game &g, Args a, Ret) { g.launcher.start(as_text(a[0]), as_text(a[1])); } }, // these see launcher.h
+	{ "launcher_send", { STRING }, NIL, [](Game &g, Args a, Ret) { g.launcher.send(as_text(a[0])); } },
+	{ "launcher_update", {}, STRING, [](Game &g, Args, Ret r) { give_text(r, g.launcher.update()); } },
+	{ "launcher_close", {}, NIL, [](Game &g, Args, Ret) { g.launcher.close(); } },
 	{ "key", { INT }, NIL, [](Game &g, Args a, Ret) { g.p->key((int)as_int(a[0]) & 255); } },
 	{ "mouse", { INT, INT, INT }, NIL, [](Game &g, Args a, Ret) { g.p->mouse((int)as_int(a[0]), (int)as_int(a[1]), (int)as_int(a[2])); } },
 	{ "wheel", { INT }, NIL, [](Game &g, Args a, Ret) { g.p->wheel((int)as_int(a[0])); } }, // the mouse wheel, by this many rows of a list, down for more than 0

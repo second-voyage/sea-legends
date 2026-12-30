@@ -19,6 +19,7 @@
 #include "scripts.h"
 #include "crew.h"
 #include "deadline.h"
+#include "deeds.h"
 #include "duel.h"
 #include "notes.h"
 #include "repairs.h"
@@ -52,7 +53,7 @@ public:
 		mem[IDLE] = 0xcf; memcpy(&mem[IDLE + 16], "\xcd\xfe\xeb\xfc", 4); // default handler: iretd. Then the return from the mouse callback.
 		mem[REAL] = 0xcf; mem[REAL + 16] = 0xf4;                          // the same two for real mode
 		for (int i = 0; i < 256; i++) { wr<u16>(i * 4, 0); wr<u16>(i * 4 + 2, REAL >> 4); vec_[i] = { CODE_SEL, IDLE }; }
-		vram_.assign(0x100000, 0); window = vram_.data(); dta_ = PSP + 0x80; fix(RECRUITS, recruits); fix_bugs(); wide_.insert(); notes_.insert(); crew_.insert(); deadline.insert(); repairs.insert(); moments.insert(); scripts_.insert(); duel_.insert(); battle_map.insert();
+		vram_.assign(0x100000, 0); window = vram_.data(); dta_ = PSP + 0x80; fix(RECRUITS, recruits); fix_bugs(); wide_.insert(); notes_.insert(); crew_.insert(); deadline.insert(); repairs.insert(); moments.insert(); deeds.insert(); scripts_.insert(); duel_.insert(); battle_map.insert();
 	}
 	// 0 English, 1 or 2 as on the CD. It is part of the settings the game keeps inside SL.COM; the changed copy goes to the user folder.
 	// Call before boot(). The files of the other languages are read from the CD.
@@ -76,16 +77,16 @@ public:
 	std::vector<u8> snapshot() {
 		for (int i = 0; wide_.active() && !quit && i < 20000; i++) run_ms(0.25); // not while the code is changed for a wide picture; that takes a moment
 		wide_.stop(); const bool duel = duel_.save_begins(); duel_.remove();
-		wide_.remove(); notes_.remove(); crew_.remove(); deadline.remove(); repairs.remove(); moments.remove(); scripts_.remove(); battle_map.remove(); papers.remove(); wheel.remove(); State s; state(s); s.seal(); wide_.again(); notes_.insert(); crew_.insert(); deadline.insert(); repairs.insert(); moments.insert(); scripts_.insert(); duel_.insert(); if (duel) duel_.save_ends(vram_.data()); battle_map.insert(); papers.again(); return std::move(s.data);
+		wide_.remove(); notes_.remove(); crew_.remove(); deadline.remove(); repairs.remove(); moments.remove(); deeds.remove(); scripts_.remove(); battle_map.remove(); papers.remove(); wheel.remove(); State s; state(s); s.seal(); wide_.again(); notes_.insert(); crew_.insert(); deadline.insert(); repairs.insert(); moments.insert(); deeds.insert(); scripts_.insert(); duel_.insert(); if (duel) duel_.save_ends(vram_.data()); battle_map.insert(); papers.again(); return std::move(s.data);
 	}
 	// Continues from a snapshot. When it cannot be used, this throws and nothing has changed.
 	void resume(std::vector<u8> d) {
 		std::vector<u8> before = snapshot(); auto files = std::move(open_); open_.clear();
 		try { if (d.size() > sizeof ID && d[sizeof ID - 2] != '1' && !State::open(d)) throw std::runtime_error("The quick save is damaged."); State s(std::move(d)); state(s); if (!s.finished()) throw std::runtime_error("The quick save is damaged."); }
-		catch (...) { State s(std::move(before)); state(s); open_ = std::move(files); wide_.reset(); notes_.reset(); crew_.reset(); deadline.reset(); repairs.reset(); moments.reset(); scripts_.reset(); duel_.reset(); battle_map.reset(); papers.reset(); wheel.reset(); throw; }
+		catch (...) { State s(std::move(before)); state(s); open_ = std::move(files); wide_.reset(); notes_.reset(); crew_.reset(); deadline.reset(); repairs.reset(); moments.reset(); deeds.reset(); scripts_.reset(); duel_.reset(); battle_map.reset(); papers.reset(); wheel.reset(); throw; }
 		for (int i = 0; i < 128; i++) if (down_[i]) key((u8)(i | 0x80)); // nobody holds these keys any more
 		hasty_ = 0; opens_ = 0;
-		wide_.reset(); notes_.reset(); crew_.reset(); deadline.reset(); repairs.reset(); moments.reset(); scripts_.reset(); before_box_.clear(); duel_.reset(); battle_map.reset(); papers.reset(); wheel.reset(); fix(RECRUITS, recruits); fix_bugs(); // the snapshot has the code as it was then
+		wide_.reset(); notes_.reset(); crew_.reset(); deadline.reset(); repairs.reset(); moments.reset(); deeds.reset(); scripts_.reset(); before_box_.clear(); duel_.reset(); battle_map.reset(); papers.reset(); wheel.reset(); fix(RECRUITS, recruits); fix_bugs(); // the snapshot has the code as it was then
 	}
 	enum Mode { SCENE, BATTLE, FENCING };
 	Mode playing() const { u32 fence, battle; memcpy(&fence, &mem[SHIFT + 0x1561cc], 4); memcpy(&battle, &mem[SHIFT + 0x14e408], 4); return fence ? FENCING : battle ? BATTLE : SCENE; }
@@ -145,7 +146,7 @@ public:
 	u32 scratch(const std::string &text, u32 offset = 0) { memcpy(ptr(SCRATCH + offset, text.size() + 1), text.c_str(), text.size() + 1); return SCRATCH + offset; }
 
 	BattleMap<Machine> battle_map{ *this }; // see battle_map.h
-	Moments<Machine> moments{ *this }; Deadline<Machine> deadline{ *this }; Repairs<Machine> repairs{ *this }; Scripts<Machine> scripts_{ *this }; Wheel<Machine> wheel{ *this };
+	Moments<Machine> moments{ *this }; Deeds<Machine> deeds{ *this }; Deadline<Machine> deadline{ *this }; Repairs<Machine> repairs{ *this }; Scripts<Machine> scripts_{ *this }; Wheel<Machine> wheel{ *this };
 	Icons icons; std::vector<Icons::Hit> taken; Texts texts; std::vector<Written> written; People people; People::Room room; Pages pages; Pages::View page; Places places; Places::View place; Papers<Machine> papers{ *this }; // what was taken out of the last picture
 	bool patient = false; // whether a picture that the game is still at work on is not to be seen, see drawing()
 	// Takes the icons, the text and the people out of a picture. Without the pointer, which the game draws over them, nothing is hidden, and nothing changes while it moves.
@@ -374,7 +375,7 @@ private:
 			return;
 		}
 		switch (n) {
-			case 0x10: return int10(); case 0x21: return int21(); case 0x2f: return int2f(); case 0x31: return int31(); case 0x33: return int33(); case 0xf2: return wheel.hook(); case 0xf4: return duel_.hook(); case 0xf1: return battle_map.hook(); case 0xf0: return papers.hook(); case 0xf7: return repairs.hook(); case 0xf8: return deadline.hook(); case 0xf9: return crew_.hook(); case 0xfa: return scripts_.hook(); case 0xfb: return moments.hook(); case 0xfc: return notes_.hook(); case 0xfd: return wide_.hook(); case 0xfe: in_mouse_ = false; restore(saved_.back()); saved_.pop_back(); stop = true; return;
+			case 0x10: return int10(); case 0x21: return int21(); case 0x2f: return int2f(); case 0x31: return int31(); case 0x33: return int33(); case 0xf2: return wheel.hook(); case 0xf4: return duel_.hook(); case 0xf3: return deeds.hook(); case 0xf1: return battle_map.hook(); case 0xf0: return papers.hook(); case 0xf7: return repairs.hook(); case 0xf8: return deadline.hook(); case 0xf9: return crew_.hook(); case 0xfa: return scripts_.hook(); case 0xfb: return moments.hook(); case 0xfc: return notes_.hook(); case 0xfd: return wide_.hook(); case 0xfe: in_mouse_ = false; restore(saved_.back()); saved_.pop_back(); stop = true; return;
 			case 0x1a: { u32 t = rd<u32>(0x46c); lo(ECX, t >> 16); lo(EDX, t); lo(EAX, 0); return; }
 		}
 		if (vec_[n].off != IDLE) { enter(vec_[n]); return; }

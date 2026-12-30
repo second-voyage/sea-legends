@@ -95,6 +95,8 @@ var _focused := true
 var _notice_until := 0
 
 var _autosave := Autosave.new()
+var _achievements: Achievements
+var _note: AchievementNote
 
 
 func _ready() -> void:
@@ -123,6 +125,11 @@ func _ready() -> void:
 		_game.free()
 		_game = null  # else the next frame takes it for a game that has ended, and closes the window
 		return _fail(error)
+	_achievements = Achievements.new(_game)
+	_achievements.earned.connect(_tell_of_achievement)
+	_note = AchievementNote.new()
+	add_child(_note)
+	move_child(_note, menu.get_index())  # under the port menu
 	var stream := AudioStreamGenerator.new()
 	stream.mix_rate = SOUND_RATE
 	stream.buffer_length = 0.12
@@ -142,6 +149,8 @@ func _exit_tree() -> void:
 	_drop_films()
 	if _game:
 		_game.stop()
+		_achievements.update()  # what was done at the very end
+		_achievements.close()
 		_game.free()
 	if _stopped:
 		_stopped.free()
@@ -238,6 +247,7 @@ func _process(delta: float) -> void:
 		_update_pause()
 	_play(_game.take_sound())
 	_autosave.update(_game)
+	_achievements.update()
 	if not _game.is_running():
 		var error: String = _game.get_error()
 		if error.is_empty():
@@ -246,6 +256,7 @@ func _process(delta: float) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		_fail("The game stopped unexpectedly:\n" + error)
 		_drop_films()
+		_achievements.close()
 		_stopped = _game
 		_game = null
 
@@ -279,6 +290,7 @@ func load_autosave(path: String) -> void:
 
 func _was_loaded() -> void:
 	_autosave.loaded()
+	_achievements.save_state_used()
 	_loaded = Time.get_ticks_msec()
 	_unknown = 0
 	_sea_ready = false
@@ -302,6 +314,11 @@ func _quit() -> void:
 func _tell(text: String) -> void:
 	notice.text = text
 	_notice_until = Time.get_ticks_msec() + 2500
+
+
+func _tell_of_achievement(head: String, title: String, text: String) -> void:
+	if not _achievements.is_quiet and GameData.setting("achievement_notes", true):
+		_note.tell(head, title, text)
 
 
 func set_fast(on: bool) -> void:

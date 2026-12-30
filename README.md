@@ -69,6 +69,7 @@ On from the start, and each can be turned off:
 - **Price notebook**: the game remembers the prices you have seen in each town, and when.
 - **Crew and Pay**: how long the food lasts, what the crew is owed, and why your leadership rises or falls.
 - **Days left for the Indian treasure**, on the sea map and from your boatswain.
+- **Achievements**: 31 of them, for the story, treasures, battles, towns and wealth. The list is in the port menu. What a game saved earlier has done counts too.
 - **Large fleets find new crew**, which the original refuses them.
 - **Ships do not get stuck** when they touch. They slide off each other, and captains give way.
 

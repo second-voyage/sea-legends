@@ -120,6 +120,17 @@
         { "label": "On", "set": { "game/skip_intro": "true" } }
       ],
       "defaults": { "game/skip_intro": "false" }
+    },
+    {
+      "id": "achievement_notes",
+      "label": "Tell of Achievements",
+      "help": "As soon as you earn one. Not while RecompLauncher does it. The list is in the port menu (F12).",
+      "group": "Game",
+      "choices": [
+        { "label": "Off", "set": { "game/achievement_notes": "false" } },
+        { "label": "On", "set": { "game/achievement_notes": "true" } }
+      ],
+      "defaults": { "game/achievement_notes": "true" }
     }
   ],
   "saves": ["{data}/game", "{data}/*.save", "{data}/settings.cfg"],

@@ -55,6 +55,9 @@ jobs:
           "godot/${{ matrix.run }}" --headless --path game -s tests/library.gd
           "godot/${{ matrix.run }}" --headless --path game -s tests/updater.gd
           "godot/${{ matrix.run }}" --headless --path game -s tests/recomp_launcher.gd
+          "godot/${{ matrix.run }}" --headless --path game -s tests/achievements.gd
+          # Once more with a stand-in for RecompLauncher: the only place where its named pipe on Windows is tried.
+          $(command -v python3 || command -v python) game/tests/fake_launcher.py "godot/${{ matrix.run }}" --headless --path game -s tests/achievements.gd
       - uses: actions/upload-artifact@v7
         with:
           name: library-${{ matrix.system }}

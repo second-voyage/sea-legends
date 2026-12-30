@@ -214,7 +214,7 @@ func _run() -> void:
 	await wait(0.5)
 	check("the game waits meanwhile", game.get_time() - paused_at < 20)
 	await shot("5_port_menu")
-	scene.menu._show_settings(true)
+	scene.menu._show_page(load("res://src/settings.gd"), true)
 	await wait(0.3)
 	check("settings fill the window", scene.menu._panel.size == Vector2(640, 480), scene.menu._panel.size)
 	await shot("6_settings")

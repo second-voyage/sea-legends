@@ -10,7 +10,7 @@
 template <class M> class Duel {
 	using u8 = uint8_t; using u16 = uint16_t; using u32 = uint32_t;
 	static constexpr u32 S = 0x400000;
-	enum : u32 { DRAW = 0x6fff0, SHOW = 0x7de60, OVER = 0x71082, WAIT = 0x71060, WAIT_END = 0x71067, SURFACE = 0xf2558, HERO = 0x1561cc, ENEMY = 0x1561d0, MOST = 0x1561c8, CAMERA = 0xcef4c, STEP = 0x1561dc, WAY = 0x1561e0, HERO_MOVES = 0xcea6b, ENEMY_MOVES = 0xceb4f, LAST = 0xceebf };
+	enum : u32 { DRAW = 0x6fff0, SHOW = 0x7de60, OVER = 0x71082, WAIT = 0x71060, WAIT_END = 0x71067, SURFACE = 0xf2558, HERO = 0x1561cc, ENEMY = 0x1561d0, MOST = 0x1561c8, CAMERA = 0xcef4c, STEP = 0x1561dc, WAY = 0x1561e0, HERO_MOVES = 0xcea6b, ENEMY_MOVES = 0xceb4f, LAST = 0xceebf, LOST = 0x1561e4 };
 	struct Hook { u32 at; std::vector<u8> was; };
 	inline static const Hook HOOKS[] = { { DRAW, { 0x53, 0x51 } }, { OVER, { 0xa1, 0xcc, 0x61, 0x55, 0x00 } } };
 public:
@@ -84,7 +84,7 @@ public:
 					if (view_.on && ready_) { block_ = m.r[0]; view_.out = 1; leave_out(); m.r[0] = 0; m.eip = S + SHOW; return; }
 				}
 				m.push(m.r[3]); m.push(m.r[1]); return; // what was here
-			case OVER: if (left_out_) draw(); else view_.on = 0; ready_ = old_ = false; m.r[0] = get<u32>(S + HERO); m.eip = S + OVER + 5; return; // from here on the picture stays until something else is shown
+			case OVER: { const u32 h = get<u32>(S + HERO); m.deeds.duel(!get<u8>(S + LOST) && get<u8>(h + 0x15) != 100, get<int>(h)); } if (left_out_) draw(); else view_.on = 0; ready_ = old_ = false; m.r[0] = get<u32>(S + HERO); m.eip = S + OVER + 5; return; // from here on the picture stays until something else is shown
 		}
 		throw Fault("int 0xf4");
 	}

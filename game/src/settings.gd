@@ -99,6 +99,7 @@ func _init() -> void:
 	_toggle(rows, "Skip the introduction", "skip_intro", false)
 	_toggle(rows, "Save anywhere", "save_anywhere", false, "Off: only in a church, as in the original.")
 	_toggle(rows, "Autosave", "autosave", false, "In towns, at sea and when you quit.")
+	_toggle(rows, "Tell of achievements", "achievement_notes", true, "As soon as you earn one. The port menu has the list.")
 	if not RecompLauncher.is_here:  # which looks itself
 		_toggle(rows, "Look for a new version", "look_for_updates", true, "When the start screen opens.")
 	_heading(rows, "Added to the original")

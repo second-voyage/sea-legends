@@ -36,6 +36,8 @@ The player's own `SL.COD` is loaded and run by an x86 interpreter. Around it is 
 | `contact.h` | ships that touch each other, or would soon |
 | `pen.h` | text and icons on the original's pages, for these two |
 | `moments.h` | tells when a town, a battle or a room begins, for the autosave |
+| `deeds.h` | tells what the player has done, for the achievements |
+| `launcher.h` | the channel to the achievements of RecompLauncher |
 | `scripts.h` | corrects mistakes in the scripts of the original as it runs them |
 | `headless.cpp` | runs without a window from a list of steps, for tests |
 
@@ -92,7 +94,7 @@ The game's thread must do little, above all while the game only waits, and still
 
 ## Where the port keeps its things
 `home.gd` knows the folder: `user://`, or the one a launcher names (see [DEVELOPMENT.md](../DEVELOPMENT.md), "RecompLauncher"). In it are `settings.cfg`, the quick and
-automatic saves, `game` (what the original writes: its saves and `SL.COM`), and the painted pictures, which can be made again at any time.
+automatic saves, `achievements.cfg`, `game` (what the original writes: its saves and `SL.COM`), and the painted pictures, which can be made again at any time.
 
 ## Quick saves
 A quick save is a snapshot of the whole machine: memory, processor, screen, sound card and open files. It works in the middle of
@@ -105,9 +107,25 @@ Autosaves (`game/src/autosave.gd`) are the same, three files in turn, compressed
 `int 0xfb` at the start of four functions of the original (`town_process_enter`, `start_battle`, `process_room` and `sl_start_screen`) to
 know when. Leaving through the original's own "Exit Game" makes none, because the game has ended by then.
 
+## Achievements
+`game/data/achievements.json` is the list, in the form RecompLauncher takes. Each has an `event`, a name the port gives to something the player has done.
+
+- `deeds.h` finds the events. It looks at the game's memory every 250 ms of the game and changes nothing. Most of them are in the ship's log, 15 bytes a line, which the original keeps from the
+  first day and writes into its saves: the story, treasures, battles with their weather and result, seized towns. The rest are the visited towns, the ships, the money and the leadership.
+  The newest line of the log waits for the next look, because it may not be complete.
+- `int 0xf3` where a game begins (0x3f7c0) and where the log of a saved one has been read (0x3f8c0) tells it that this is another game. What it finds in the first look at a loaded game was done
+  `earlier`. After a quick save is loaded the same is done by `reset()`.
+- The end of a sword fight comes from `duel.h`, the end of the story from `scripts.h`, when the script of the last scene begins. A film and the credits follow, and then the
+  original quits. It is told when the credits begin, or when the player leaves before that.
+- `achievements.gd` keeps what is earned, with the time, in `achievements.cfg`. An event counts once, whatever game is loaded. `achievement_note.gd` is the note, a slip of paper in the lower right corner, `achievements_page.gd` the list.
+- `launcher.h` is the way to RecompLauncher: a named pipe on Windows, a Unix socket elsewhere, from the variable `RL_SESSION`. Lines of JSON go both ways, as its
+  [description](https://github.com/elripalda/RecompAchievements) says. It never makes the game wait, connects again when the connection ends, and then sends what was not sent. The launcher answers
+  `quiet` when it shows the notes itself; then the port does not. Without `RL_SESSION` nothing of it runs.
+- A quick save or autosave that is loaded is told as `casual`, for the launcher ranks only what is played without them. The original's own saves are not.
+
 ## The port's own screens
 
-Settings, port menu (F12), key help, update and licences are written on a sheet of paper (`game/src/sheet.gd`), for everyone and independent of
+Settings, port menu (F12), achievements, key help, update and licences are written on a sheet of paper (`game/src/sheet.gd`), for everyone and independent of
 "New graphics". Everything on it is measured in points of the start screen; in the game the sheet is scaled with the window's height. A line of
 a menu is a `text_button.gd`, a line of the settings a `setting_row.gd`. `art/sheet.py` cuts the paper out of the letter of `art/papers.py`.
 

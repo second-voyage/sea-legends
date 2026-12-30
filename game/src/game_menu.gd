@@ -7,7 +7,7 @@ signal load_chosen
 signal autosave_chosen(path: String)
 signal quit_chosen
 
-var _panel: Control  # the settings or the keys, over this menu
+var _panel: Control  # the settings, the keys or the achievements, over this menu
 var _mode := 0
 
 
@@ -26,7 +26,8 @@ func open(has_quick_save: bool, mode := _mode) -> void:
 	if Autosave.is_on():
 		_add(page, "Load autosave", _show_autosaves.bind(has_quick_save)).disabled = Autosave.all().is_empty()
 	_add(page, "Keys (Ctrl+H)", show_keys.bind(_mode, open.bind(has_quick_save)))
-	_add(page, "Settings", _show_settings.bind(has_quick_save))
+	_add(page, "Achievements", _show_page.bind(AchievementsPage, has_quick_save))
+	_add(page, "Settings", _show_page.bind(SettingsPanel, has_quick_save))
 	_add(page, "Quit" if Autosave.is_on() else "Quit without saving", quit_chosen.emit)
 	show()
 	first.grab_focus.call_deferred()
@@ -67,10 +68,10 @@ func _start_page() -> Sheet:
 	return page
 
 
-func _show_settings(has_quick_save: bool) -> void:
+func _show_page(kind: GDScript, has_quick_save: bool) -> void:
 	for child in get_children():
 		child.queue_free()
-	_panel = SettingsPanel.new()
+	_panel = kind.new()
 	get_parent().add_child(_panel)
 	_panel.closed.connect(func() -> void:
 		_close_panel()

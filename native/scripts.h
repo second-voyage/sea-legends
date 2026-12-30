@@ -10,6 +10,7 @@ template <class M> class Scripts {
 	using u8 = uint8_t; using u32 = uint32_t;
 	static constexpr u32 AT = 0x400000 + 0x54210; static constexpr u8 WAS[2] = { 0x53, 0x51 }; // push ebx; push ecx
 	enum { A, C, D, B };
+	static constexpr char THE_END[] = "TerminateGame = 1"; // only in the last script of the main story; see deeds.h
 	M &m; bool hooked_ = false;
 
 	// What the boatswain says where the main story ends without a word (StoryEnds, see SCRIPTS): 1 Miguel got away: the original's own line, sh_136;
@@ -43,6 +44,7 @@ public:
 		m.push(m.r[B]); m.push(m.r[C]); if (!m.r[A] || m.r[A] >= m.mem.size()) return;
 		u8 *text = &m.mem[m.r[A]], *end = (u8 *)memchr(text, 0, &m.mem[0] + m.mem.size() - text); if (!end) return;
 		if (heard) heard(std::string((const char *)text, end - text));
+		if (find(text, end, THE_END, sizeof THE_END - 1)) m.deeds.ends();
 		for (auto &f : SCRIPTS) { size_t n = strlen(f.was), k = strlen(f.now); if (u8 *p = find(text, end, f.was, n)) memcpy(p, f.now, k), memset(p + k, ' ', n - k); }
 		m.r[A] = own_words(m.deadline.script(m.r[A], std::string((const char *)text, end - text)), std::string((const char *)text, end - text));
 	}
