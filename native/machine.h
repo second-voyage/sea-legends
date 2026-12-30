@@ -201,12 +201,15 @@ public:
 	struct FilmView { std::string name; int picture = 0; bool credits = false; }; // as "START0"; the number of the picture from 1, 0 before the first; or how many rows the credits have rolled up
 	FilmView film() {
 		if (!planar_ || rd<u16>(SHIFT + 0xf36a6) != 320 || rd<u16>(SHIFT + 0xf36a8) != 400) { film_ = {}; old_picture_ = -1; return film_; }
+		const u64 rolls = (u64)rd<u32>(SHIFT + 0x12956c) << 32 | rd<u32>(SHIFT + 0x129574); // the rows of the credits and how far they are; both stay when they have ended
 		if (rd<u32>(SHIFT + 0x1bc858)) { // it is set while a film runs
+			rolled_ = rolls;
 			const int n = (int)rd<u32>(SHIFT + 0x1bc864); std::string name = upper(text(rd<u32>(SHIFT + 0x1bc64c))); name = name.substr(name.rfind('\\') + 1); name = name.substr(0, name.find('.'));
 			if (name != film_.name) film_ = { name, 0, false }, old_picture_ = n; // one may follow another at once
 			if (n < old_picture_) old_picture_ = -1; if (n != old_picture_) film_.picture = n, old_picture_ = -1; // at first it is still the number of the film before
-		} else if (film_.name.empty() && rd<u32>(SHIFT + 0x12956c)) { // the credits: they roll over 401 rows of the screen again and again
-			const int row = (crtc_[12] << 8 | crtc_[13]) / 80, from = (int)rd<u32>(SHIFT + 0x129574), r = std::max(film_.credits ? film_.picture : 0, from); film_ = { "", row || r ? r + ((row - 1 - r) % 401 + 401) % 401 : 0, true };
+		} else if (rolls >> 32 && (film_.name.empty() || rolls != rolled_)) { // the credits, also those that follow the last film of the story: they roll over 401 rows of the screen again and again
+			// Row 400 at first is the second page of the film before them: they have not begun to roll.
+			const int row = (crtc_[12] << 8 | crtc_[13]) / 80, from = (int)(u32)rolls, r = std::max(film_.credits ? film_.picture : 0, from); film_ = { "", r || row % 400 ? r + ((row - 1 - r) % 401 + 401) % 401 : 0, true };
 		}
 		return film_; // after its end the last picture is still seen for a moment
 	}
@@ -232,7 +235,7 @@ private:
 	double us_ = 0; u32 top_ = HEAP, low_ = LOWDOS; u16 next_sel_ = 0x80; u32 dta_ = 0; int depth_ = 0;
 	std::map<int, std::unique_ptr<Drives::File>> open_; std::vector<Drives::Found> found_;
 	struct Last { std::vector<u8> px, own; u8 pal[768]; float light[3]; int w; u32 drawn; } last_ = {}; // what the last picture was made of
-	FilmView film_; int old_picture_ = -1; float light_[3] = { 1, 1, 1 }; std::vector<u8> day_; // the game's colours of the day, from its file
+	FilmView film_; int old_picture_ = -1; u64 rolled_ = 0; float light_[3] = { 1, 1, 1 }; std::vector<u8> day_; // the game's colours of the day, from its file
 	// The ships in the colours of the day times the light: those of the game for dawn, dusk and night would be darkened twice, and are too violet for the new sky.
 	void light(std::vector<u8> &rgba, const std::vector<u8> &px, int w) {
 		if (day_.empty()) { // the palettes of battles lie one after the other, the day's first; 18 and 45 are grey

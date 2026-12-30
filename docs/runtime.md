@@ -423,7 +423,8 @@ The map of F8 (0x690b0 opens it, 0x65170 draws it, 0x673f0 has its keys and mous
 ### Cartoons, the book of the introduction, credits
 
 The original plays them as always, with its clock, sound and keys. `Machine::film()` says which picture of which film it shows (flag 0x1bc858,
-number 0x1bc864, name at 0x1bc64c) or how far the credits have rolled (0x12956c, 0x129574). `game/src/new_films.gd` draws over it what belongs there.
+number 0x1bc864, name at 0x1bc64c) or how far the credits have rolled (0x12956c, 0x129574). Both numbers of the credits stay when they have
+ended, so after a film, as at the end of the story, it is the credits only if one of them has changed since. `game/src/new_films.gd` draws over it what belongs there.
 
 - `native/films.h` reads the same film from the player's files once more, in a thread, up to 24 pictures ahead. It takes out the dots of the 256
   colours, says what differs from the picture before, when each picture is due, and gives the subtitles. Numbers of pictures are the game's, from 1.
