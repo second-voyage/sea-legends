@@ -799,9 +799,11 @@ func _run() -> void:
 	data.save_setting("new_graphics", true)
 	var new_icons: GDScript = load("res://src/new_icons.gd")  # not by its name, which this script is too early for
 	new_icons._prepared_for = ""
+	new_icons.fonts = PackedByteArray()
+	var asked := Time.get_ticks_msec()
 	start._ready_to_play()
-	await wait(1.5)
-	check("prepared on the start screen", new_icons.is_ready() and new_icons._prepared_for != "" and not new_icons.fonts.is_empty())
+	await wait_for(func() -> bool: return new_icons.is_ready())
+	check("prepared on the start screen", new_icons.is_ready() and new_icons._prepared_for != "" and not new_icons.fonts.is_empty(), Time.get_ticks_msec() - asked)
 	data.save_setting("new_graphics", false)
 	check("the start screen is a small upright window", root.content_scale_size == Vector2i(470, 700) and root.size.x < root.size.y and root.unresizable, root.size)
 	await shot("7_start")

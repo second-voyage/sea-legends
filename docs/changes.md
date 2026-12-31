@@ -67,7 +67,7 @@ Each can be turned off in the settings. Only corrected mistakes of the original 
   a room if the last one is five minutes old. Load them from the port menu.
 - **Achievements.** 31 for the story, treasures, battles, sword fights, towns and wealth. A note says when you earn one; the switch is for these notes. The port menu has
   the list. What is earned stays when you begin or load another game, and what a loaded game has done already counts, also from saves of the original.
-  Nothing in the game depends on them. RecompLauncher can keep them too.
+  Only sword fights and the end of the story are not in a save, so these count from now on. Nothing in the game depends on them. RecompLauncher can keep them too.
 - **Speech and effects without hiss** (off unless you turn it on). They are recorded at 11 kHz; playing them the old way adds noise above that,
   which this takes away. Music stays as it is.
 - **Large fleets find new crew.** In the original no town offers anyone once the men on all your ships outnumber your leadership.
