@@ -1,6 +1,6 @@
 extends SceneTree
 ## Usage: godot --headless --path game -s tests/recomp_launcher.gd
-## Needs no original files: recomplauncher.json fits the port (programs, settings and what they are without a file), where things are kept, and what is said of a wrong copy.
+## Needs no original files: recomplauncher.json fits the port (programs, achievements, settings and what they are without a file), where things are kept, and what is said of a wrong copy.
 
 var failures := 0
 
@@ -17,6 +17,7 @@ func check(what: String, ok: bool, detail: Variant = "") -> void:
 func _run() -> void:
 	var json: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../recomplauncher.json")))
 	check("the repository", json.repo == Updater.REPO)
+	check("the list of achievements is that of the port", json.achievements == Achievements.LIST.achievements, json.achievements.size())
 	for part: String in ["start", "prepare"]:
 		var programs: Array = json[part].program.duplicate()
 		var released := Updater.PROGRAMS.values()

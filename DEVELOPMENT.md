@@ -144,10 +144,11 @@ With the original:
   values or its default change in `game/src/settings.gd`, change them in `recomplauncher.json` too; `tests/recomp_launcher.gd` compares the keys and defaults.
 - With `RECOMPLAUNCHER` set the port does not look for updates, because the launcher brings them. From the launcher's Big Picture mode the game is
   full screen until the player changes that.
-- Its achievements are not in `recomplauncher.json`. The launcher gets the list from its own server: hand in `game/data/achievements.json` in the
-  [developer hub](https://recompstore.com/hub) or the [List Builder](https://recomplauncher.com/achievements/make), where it is checked before players see it. Until then the port keeps and shows its own.
-  Hand it in again when it changes. An `id` and an `event` stay what they are once players have earned them, and `versions` names the first release that sends the events. How it works:
-  [docs/runtime.md](docs/runtime.md), "Achievements".
+- The achievements are in `recomplauncher.json` too, the same as in `game/data/achievements.json`; `tests/recomp_launcher.gd` compares them. The launcher's website
+  takes them from each release, without looking at them first: one mistake and none of the list is used. This is new since the end of December 2026. Before, the whole of
+  `game/data/achievements.json` had to be handed in in the [developer hub](https://recompstore.com/hub), which still works; its `console` is only for that, `pc` being the
+  name of DOS and Windows in their catalogue. An `id` and an `event` stay what they are once players have earned them, and `versions` names the first release that
+  sends the events. How it works: [docs/runtime.md](docs/runtime.md), "Achievements".
 - To try it: put `recomplauncher.json` beside a built app, and in RecompLauncher turn on Settings, Developers, Developer tools and choose "Add a build".
 - It installs from the releases of this repository. Players find the game on
   [its page there](https://recomplauncher.com/game/sea-legends), which the README and the web page link to.
